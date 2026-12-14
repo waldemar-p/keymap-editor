@@ -1,0 +1,138 @@
+# Review findings for the katafoxi rewrite
+
+Fix the confirmed findings of the review of the katafoxi rewrite (`e794679..8088899`): data loss and file corruption first, then security and deploy hardening, licences, docs and code quality. Refuted findings are left out.
+
+## Phase 0: open questions
+
+### S-1 Check the committed web dev env file for secrets
+`apps/web/.env.development` was added in history and is git-ignored now; the Bash guard keeps agents from reading it.
+- [ ] The user ran `git log --all -p -- apps/web/.env.development` and confirmed it holds no secret, or rotated what it held
+Depends on: none
+Kind: human
+
+### S-2 Decide whether this fork is deployed and under which name
+The deploy config, `apps/web/index.html` (canonical, og), `robots.txt`, `sitemap.xml`, `GitHubLink.svelte`, the GitHub App slug default `keymap-editor-extended` and `docs/deploy-vps.md` point at katafoxi's domain and repo. The answer decides whether the deploy steps (S-15, S-16) and the rebranding are worth doing, and whether commits by the GitHub App instead of the user (installation token, 5-minute access cache) are acceptable.
+- [ ] Decision recorded: deploy or not, domain, App name, repo link
+- [ ] Decision recorded: keep App-attributed commits or commit with the user token
+Depends on: none
+Kind: decision
+
+## Phase 1: data loss and file corruption
+
+### S-3 Keep hold-tap nodes the model does not list
+`spliceHoldTapsIntoDts` (`packages/keymap-core/src/dts-behaviors.ts:787`) deletes every hold-tap node and override whose code is missing from `keymap.holdTaps`. Reached when the parse drops `holdTaps` (macro timing such as `tapping-term-ms = <TAPPING_TERM>`, or `#ifdef` around hold-taps) and the user then picks a preset: `ensureHoldTapPreset` returns `[preset]` and the save wipes the file's own hold-taps. A named node `&hm` plus an `&hm {…}` override also loses the override block, including non-timing props.
+- [ ] Test: a file with a macro-timed hold-tap plus an added preset keeps the original node byte-identical
+- [ ] Test: a named node with an override keeps `hold-trigger-key-positions` after a timing change
+- [ ] Unknown nodes are left in place; only nodes the model lists are rewritten or inserted
+Depends on: none
+
+### S-4 Splice comma-grouped `sensor-bindings` without corrupting the file
+`findAnglePropStatement` (`dts-scan.ts:290`) ends the statement at the first `>`, so `sensor-bindings = <…>, <…>;` is written back as `<…>;, <…>;` on every save (`applySensorBindings`, `keymap.ts:593`, has no unchanged check). The parse also keeps only the first group.
+- [ ] Test: parse reads all groups of `sensor-bindings = <&inc_dec_kp A B>, <&inc_dec_kp C D>;`
+- [ ] Test: a no-op save of that file is byte-identical
+- [ ] Test: an edited save produces one valid statement
+Depends on: none
+
+### S-5 Stop macro expansion from re-expanding itself
+`expandMacros` (`dts-keymap.ts:158`) re-expands up to 32 passes with no self-reference guard or size cap: `#define X X X` doubles each pass. It runs synchronously in the API on GitHub and Local loads, so one crafted repo blocks the shared server.
+- [ ] Test: `#define X X X` with `&kp X` expands once, as cpp does, and returns fast
+- [ ] Test: `#define A &kp A` does not nest
+- [ ] An output size cap returns a parse warning instead of allocating
+Depends on: none
+
+### S-6 Bind stored drafts to the GitHub commit they started from
+`StoredDraft` (`apps/web/src/lib/draft-storage.ts:24`) has no base sha. After a 409 Reload, Restore puts the whole old keymap over the new head and the next commit undoes the other person's changes (`persist-draft.ts:174`); when the draft was already handled, Reload drops live edits without asking (`select-keyboard.ts:93`, `:126`).
+- [ ] The stored draft carries the head sha (and baseline) it was based on
+- [ ] Restore on a changed head warns that the branch moved on and does not silently overwrite
+- [ ] Reload with a changed head never drops unsaved edits without a prompt
+- [ ] e2e: 409 → Reload → prompt covers both paths
+Depends on: none
+
+### S-7 Flush the pending draft write before switching or logging out
+`selectKeyboard` (`select-keyboard.ts:27`) and `reset()` (`state.svelte.ts:249`) cancel the 400 ms persist timer without writing. Also fix the flaky `e2e/github.spec.ts:98`, which races the same timer.
+- [ ] Test: edit, then switch keyboard within 400 ms; the draft is in IndexedDB
+- [ ] Same for logout
+- [ ] `github.spec.ts:98` waits deterministically instead of racing the debounce
+Depends on: none
+
+### S-8 Write layer bindings in key order
+`layerBindingGrid` (`layout.ts:22`) and `renderTable` order cells by `(row, col)`; an `info.json` whose row/col order differs from key order permutes the bindings of every edited layer, while parsing reads them back by index. Logic dates from upstream.
+- [ ] Test: layout `[{row:1,col:0},{row:0,col:0}]` with `&kp A`, `&kp B` saves as `&kp A &kp B`
+- [ ] Row/col only decides line breaks and padding, never order
+Depends on: none
+
+### S-9 Keep per-layer node properties with their layer on delete
+Deleting a middle layer re-renders remaining nodes by index and cuts trailing ones (`dts-splice.ts:113`), so node ids, `display-name` and labels shift to the wrong layer, also in the UI after reload.
+- [ ] Test: deleting layer 1 of 3 keeps layer 2's node id and `display-name` on it
+Depends on: none
+
+### S-10 Refuse to rewrite conditional layers inside `#if` blocks
+`parseDtsConditionalLayersDetailed` (`dts-conditional-layers.ts:49`) lacks the `hasPreprocessorConditional` check combos have; a rule edit or a layer delete rewrites the block and drops the directives.
+- [ ] Test: rules inside `#ifdef/#else` are reported and the block stays byte-identical on save
+Depends on: none
+
+### S-11 Make Cancel revert hold-tap timing edits
+For an existing preset, `HoldTapFields.svelte:111` writes timing to the draft right away (`KeyEditorHost.svelte:89`), so Cancel in the key dialog keeps it.
+- [ ] Timing edits are staged like new presets and applied only on Apply
+- [ ] Test: change `&mt` tapping term, Cancel, draft unchanged
+Depends on: none
+
+## Phase 2: security and deploy hardening
+
+### S-12 Deduplicate concurrent OAuth token refreshes
+Two parallel refreshes (`apps/api/src/routes/github.ts:228`) consume the single-use refresh token twice and log the user out; installation tokens already dedupe (`auth.ts:193`).
+Depends on: none
+
+### S-13 Harden the session cap, rate limit and logout-on-authorize
+Scripted logins evict other users' sessions (`sessions.ts:151`, cap 10 000); bucket pruning drops active buckets (`github.ts:84`); a cross-site GET `/github/authorize` deletes the session (`github.ts:200`).
+Depends on: none
+
+### S-14 Fail fast on unsafe API config
+Refuse `ENABLE_LOCAL` on a non-loopback `HOST` (`config.ts:62`, `keyboards.ts:51` trusts Host/Origin headers); refuse `ENABLE_GITHUB` without `GITHUB_CLIENT_SECRET` (fallback HMAC key `sessions.ts:14`). Harden `isTrustedFirmwareHref` (`apps/web/src/lib/firmware-build.ts:6`) with origin parsing and `zmkBehaviorDocsUrl` with `Object.hasOwn`.
+Depends on: none
+
+### S-15 Harden the container and deploy
+Node 22/24 and `USER node` in `Dockerfile`; `**/.env` in `.dockerignore` (keeps `deploy/.env` out of the build stage); healthcheck on `/health`; pin `caddy`; checksum for the compose download in `docs/deploy-vps.md`; drop Fly/Heroku leftovers (`Dockerfile:2`, `Procfile`, `config.ts:33`).
+Depends on: S-2
+
+### S-16 Harden CI
+Node version as in S-15; actions pinned by SHA; `persist-credentials: false`; drop the `final_refactoring` triggers.
+Depends on: S-2
+
+### S-17 Self-host the web fonts
+`apps/web/index.html:30` loads five families from Google; measure subset sizes first, then drop the CSP entries (`apps/api/src/index.ts:75`).
+Depends on: none
+
+### S-18 Guard the e2e folder cleanup
+`e2e/global-setup.ts:32` and `global-teardown.ts:4` recursively delete whatever `E2E_ZMK_CONFIG` names; restrict it to a temp folder or a marker file and document it.
+Depends on: none
+
+## Phase 3: licences and docs
+
+### S-19 Credit vendored third-party data
+Add xkeyboard-config's `COPYING` next to `fixtures/xkb/symbols` and the embedded `system-*-symbols.ts`; credit X11 `keysymdef.h` for `data/host-symbols.json` (not covered by `data/LICENSE`); state demo layout sources and licences; extend the README credits.
+Depends on: none
+
+### S-20 Align docs with the code
+ADR 0003 (OAuth state, Secure flag, 7-day cap, `git status` rule that no code runs), `running-locally.md` (default languages, e2e scope, upstream-era intro), and the branding chosen in S-2.
+Depends on: S-2
+
+## Phase 4: parser robustness
+
+### S-21 Handle remaining parse gaps
+Function-like macros glued to bindings (C3), `/ {` finder hitting `#define` bodies (5 copies), whole-block rewrites dropping comments and layer bindings losing indentation, `#define` not at column 0, `#undef`, unescaped `flavor`, `&td {…}` treated as hold-tap override. Split into several steps when it comes up.
+Depends on: S-3, S-4, S-5
+
+### S-22 Fix host export details
+`.klc` numpad decimal per locale (`klc-write.ts:550`); `xkb-write.ts` strips newlines in names and handles the level-3 switch.
+Depends on: none
+
+## Phase 5: code quality
+
+### S-23 Remove test-only and dead code from product sources
+Harness components, `*ForTests` exports, `with-key-edit-session.svelte.ts`, optional methods for test doubles (`publish-keymap.ts:34`), unused `_saveMeta`, DEV-guard the seven production `console` calls, fix the misleading "draft" message at `select-keyboard.ts:230`, no undo step for an Apply without changes.
+Depends on: none
+
+### S-24 Deduplicate core helpers and guard embedded data
+One `TextEdit`/`insertAtLine`/`contentIndent`, one block-removal helper, one `escapeRegExp`, one root-node finder; a generator script or sync test for every `system-*-symbols.ts`; replace the hand-kept `GETTER_NAMES` list in `assign-api.ts`.
+Depends on: S-21
