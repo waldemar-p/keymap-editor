@@ -66,7 +66,7 @@ docker compose -f compose.local.yml run --rm dev pnpm test
 
 Both services run as uid 1000, so files they write into the mounts belong to uid 1000 on the host. Rebuild with `--build` after the lockfile changes.
 
-The `firmware` service builds the zmk-config locally with ZMK's build image (`zmkfirmware/zmk-build-arm:stable`), the same way ZMK's GitHub workflow does: every target of `build.yaml` (board, shield, snippet, cmake-args, artifact-name) becomes `<artifact>.uf2` in `FIRMWARE_DIR` (default `./firmware`), owned by the zmk-config's owner. The first run downloads ZMK, Zephyr and their modules (1–2 GB) into the `zmk-west` volume; later runs only rebuild, and fetch again only when `config/west.yml` changes. Arguments limit the build to targets whose artifact name contains one of them:
+The `firmware` service builds the zmk-config locally with ZMK's build image (`zmkfirmware/zmk-build-arm:stable`), the same way ZMK's GitHub workflow does: every target of `build.yaml` (board, shield, snippet, cmake-args, artifact-name) becomes `<artifact>.uf2` in `FIRMWARE_DIR` (default `firmware/` inside the zmk-config; add `firmware/` to that repo's `.gitignore`), owned by the zmk-config's owner. The build log and the editor name that folder by its host path, so pass `ZMK_CONFIG_DIR` and `FIRMWARE_DIR` as absolute paths. The first run downloads ZMK, Zephyr and their modules (1–2 GB) into the `zmk-west` volume; later runs only rebuild, and fetch again only when `config/west.yml` changes. Arguments limit the build to targets whose artifact name contains one of them:
 
 ```bash
 ZMK_CONFIG_DIR=/path/to/your/zmk-config docker compose -f compose.local.yml run --rm firmware

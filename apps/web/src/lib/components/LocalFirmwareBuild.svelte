@@ -90,7 +90,7 @@
       <div class="panel">
         {#if status.state === 'success'}
           <ul>
-            {#each status.files as file}<li>firmware/{file}</li>{/each}
+            {#each status.files as file}<li>{status.dir}/{file}</li>{/each}
           </ul>
         {/if}
         <pre>{logTail}</pre>

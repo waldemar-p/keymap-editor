@@ -2,7 +2,8 @@
 
 Runs inside zmkfirmware/zmk-build-arm (see compose.local.yml, services `firmware` and
 `firmware-runner`). /zmk-config is the config repo (read-only), /west keeps the west
-workspace between runs, /out receives one <artifact>.uf2 (or .bin) per target.
+workspace between runs, /out receives one <artifact>.uf2 (or .bin) per target;
+FIRMWARE_HOST_DIR names /out's folder on the host for the log and the status.
 
 `zmk-build.py [name ...]` builds once; names limit the build to targets whose artifact
 name contains one of them. `zmk-build.py --serve` answers POST /build and GET /status
@@ -26,6 +27,7 @@ import yaml
 CONFIG = '/zmk-config'
 WEST = '/west'
 OUT = '/out'
+OUT_ON_HOST = os.environ.get('FIRMWARE_HOST_DIR', OUT)
 PORT = 8000
 
 LOG = collections.deque(maxlen=400)
@@ -96,7 +98,7 @@ def build(t, owner):
             dest = os.path.join(OUT, f"{t['artifact']}.{ext}")
             shutil.copyfile(built, dest)
             os.chown(dest, owner.st_uid, owner.st_gid)
-            log('built ' + dest)
+            log('built ' + os.path.join(OUT_ON_HOST, os.path.basename(dest)))
             return os.path.basename(dest)
     raise RuntimeError(f"{t['artifact']}: no zmk.uf2 or zmk.bin in {build_dir}/zephyr")
 
@@ -112,7 +114,7 @@ def build_all(wanted=()):
     return [build(t, owner) for t in selected]
 
 
-STATE = {'state': 'idle', 'startedAt': None, 'finishedAt': None, 'files': []}
+STATE = {'state': 'idle', 'startedAt': None, 'finishedAt': None, 'dir': OUT_ON_HOST, 'files': []}
 BUSY = threading.Lock()
 
 

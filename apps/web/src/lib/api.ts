@@ -22,6 +22,8 @@ export type LocalFirmwareStatus = {
   state: 'idle' | 'running' | 'success' | 'failure'
   startedAt: string | null
   finishedAt: string | null
+  /** Host folder the built files land in. */
+  dir: string
   files: string[]
   log: string[]
 }

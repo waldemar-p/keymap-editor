@@ -9,13 +9,15 @@ function reply(status: number, body: unknown = null) {
   })
 }
 
-const IDLE = { state: 'idle', startedAt: null, finishedAt: null, files: [], log: [] }
+const DIR = '/home/user/zmk-config/firmware'
+const IDLE = { state: 'idle', startedAt: null, finishedAt: null, dir: DIR, files: [], log: [] }
 const SUCCESS = {
   state: 'success',
   startedAt: '2026-01-01T00:00:00Z',
   finishedAt: '2026-01-01T00:02:00Z',
+  dir: DIR,
   files: ['sofle_left-nice_nano_v2-zmk.uf2', 'sofle_right-nice_nano_v2-zmk.uf2'],
-  log: ['built /out/sofle_left-nice_nano_v2-zmk.uf2']
+  log: [`built ${DIR}/sofle_left-nice_nano_v2-zmk.uf2`]
 }
 
 async function settle() {
@@ -75,7 +77,7 @@ describe('LocalFirmwareBuild', () => {
     expect(url).toMatch(/\/firmware\/build$/)
     expect(init.method).toBe('POST')
     expect(target.textContent).toContain('Built 2 files')
-    expect(target.textContent).toContain('firmware/sofle_right-nice_nano_v2-zmk.uf2')
+    expect(target.textContent).toContain(`${DIR}/sofle_right-nice_nano_v2-zmk.uf2`)
   })
 
   it('polls the status while the build runs and stops after it finishes', async () => {

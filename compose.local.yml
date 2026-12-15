@@ -30,9 +30,12 @@ services:
         read_only: true
         bind:
           create_host_path: false
-      - ${FIRMWARE_DIR:-./firmware}:/out
+      - ${FIRMWARE_DIR:-${ZMK_CONFIG_DIR:-./zmk-config}/firmware}:/out
       # West workspace (ZMK, Zephyr, modules, build dirs), kept between runs.
       - zmk-west:/west
+    environment:
+      # Host path of /out, so the build log and the editor name where the files land.
+      FIRMWARE_HOST_DIR: ${FIRMWARE_DIR:-${ZMK_CONFIG_DIR:-./zmk-config}/firmware}
 
   # One-off build from the command line: `run --rm firmware [name ...]`.
   firmware:
