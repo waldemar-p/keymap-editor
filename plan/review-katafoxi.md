@@ -194,15 +194,15 @@ Kind: decision (where the press position comes from), then code
 ### S-32 Build the firmware locally in Docker
 The `firmware` service in `compose.local.yml` runs `docker/zmk-build.py` in `zmkfirmware/zmk-build-arm:stable` and builds every `build.yaml` target of the mounted zmk-config into `FIRMWARE_DIR`. The GitHub Actions build in the zmk-config stays as it is.
 - [x] `run --rm firmware` writes one `.uf2` per `build.yaml` target
-- [ ] `run --rm firmware sofle_left` builds only that target
-- [ ] A second run without `west.yml` changes skips `west update`
+- [x] `run --rm firmware sofle_left` builds only that target
+- [x] A second run without `west.yml` changes skips `west update`
 Depends on: none
 
 ### S-34 Run the firmware build as a server inside the compose network
 `docker/zmk-build.py --serve` answers `POST /build` (202, or 409 while a build runs) and `GET /status` (state, log tail, built files). The `firmware-runner` service starts with `up` and publishes no port; only the `app` container reaches it.
 - [ ] `POST /build` starts a build; `GET /status` reports `running`, then `success` with the file names
 - [x] A second `POST /build` during a build returns 409
-- [ ] `run --rm firmware` still builds from the command line
+- [x] `run --rm firmware` still builds from the command line
 Depends on: S-32
 
 ### S-35 Proxy the build through the API's local adapter
