@@ -298,7 +298,48 @@ describe('spliceBindingsIntoDts', () => {
     expect(km.layers).toHaveLength(3)
     expect(km.layer_names).toEqual(['base', 'layer_2', 'layer_2_2'])
   })
+
+  it('deletes a middle layer with its own node and keeps the next node id and display-name', () => {
+    const spliced = spliceBindingsIntoDts(THREE_NAMED_LAYERS, {
+      layout: TINY_LAYOUT,
+      layers: [
+        ['&kp A', '&kp B'],
+        ['&kp E', '&kp F']
+      ],
+      layerNames: ['default', 'raise']
+    })
+    expect(spliced).not.toContain('lower')
+    expect(spliced).not.toContain('"Lower"')
+    expect(spliced).toContain(`        rs: raise {
+            display-name = "Raise";
+            bindings = <&kp E &kp F>;
+        };`)
+    const km = parseDtsKeymap(spliced)
+    expect(km.layer_names).toEqual(['default', 'raise'])
+    expect(km.layers).toEqual([
+      ['&kp A', '&kp B'],
+      ['&kp E', '&kp F']
+    ])
+  })
 })
+
+const THREE_NAMED_LAYERS = `/ {
+    keymap {
+        compatible = "zmk,keymap";
+        default_layer {
+            bindings = <&kp A &kp B>;
+        };
+        lower {
+            display-name = "Lower";
+            bindings = <&kp C &kp D>;
+        };
+        rs: raise {
+            display-name = "Raise";
+            bindings = <&kp E &kp F>;
+        };
+    };
+};
+`
 
 describe('buildKeymapCode paths', () => {
   const parsed = parseKeymap({
@@ -337,6 +378,22 @@ describe('buildKeymapCode paths', () => {
         { originalSource: LARK_LIKE }
       )
     ).toThrow(KeymapValidationError)
+  })
+
+  it('drops the deleted middle layer node on the splice save path', () => {
+    const km = parseKeymap(parseDtsKeymap(THREE_NAMED_LAYERS))
+    const result = buildKeymapCode(
+      TINY_LAYOUT,
+      {
+        ...km,
+        layers: km.layers.filter((_, i) => i !== 1),
+        layer_names: ['default', 'raise']
+      },
+      { originalSource: THREE_NAMED_LAYERS }
+    )
+    expect(result.mode).toBe('splice')
+    expect(result.code).not.toContain('"Lower"')
+    expect(parseDtsKeymap(result.code).layer_names).toEqual(['default', 'raise'])
   })
 
   it('path 1: template wins over originalSource', () => {

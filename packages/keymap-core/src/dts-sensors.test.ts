@@ -63,6 +63,42 @@ describe('sensor-bindings', () => {
     expect(raw.sensorBindings).toEqual([['&inc_dec_kp C_VOL_UP C_VOL_DN']])
   })
 
+  describe('comma-separated groups', () => {
+    const GROUPED = `/ {
+  keymap {
+    compatible = "zmk,keymap";
+    default_layer {
+      bindings = <&kp A &kp B>;
+      sensor-bindings = <&inc_dec_kp C_VOL_UP C_VOL_DN>, <&inc_dec_kp PG_UP PG_DN>;
+    };
+  };
+};
+`
+
+    it('parses every group', () => {
+      expect(parseDtsKeymap(GROUPED).sensorBindings).toEqual([
+        ['&inc_dec_kp C_VOL_UP C_VOL_DN', '&inc_dec_kp PG_UP PG_DN']
+      ])
+    })
+
+    it('leaves the file byte-identical on a no-op save', () => {
+      const parsed = parseKeymap(parseDtsKeymap(GROUPED))
+      expect(buildKeymapCode(TWO, parsed, { originalSource: GROUPED }).code).toBe(GROUPED)
+    })
+
+    it('replaces all groups with one statement on an edited save', () => {
+      const parsed = parseKeymap(parseDtsKeymap(GROUPED))
+      parsed.sensorBindings = [[...parsed.sensorBindings![0]].reverse()]
+      const built = buildKeymapCode(TWO, parsed, { originalSource: GROUPED })
+      expect(built.code).toBe(
+        GROUPED.replace(
+          'sensor-bindings = <&inc_dec_kp C_VOL_UP C_VOL_DN>, <&inc_dec_kp PG_UP PG_DN>;',
+          'sensor-bindings = <&inc_dec_kp PG_UP PG_DN &inc_dec_kp C_VOL_UP C_VOL_DN>;'
+        )
+      )
+    })
+  })
+
   it('keeps a sensor line when the editor does not know about encoders', () => {
     const spliced = spliceBindingsIntoDts(WITH_SENSORS, {
       layout: TWO,

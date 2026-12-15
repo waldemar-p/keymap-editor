@@ -414,7 +414,7 @@ hm: hm {
       flavor: undefined
     })
     expect(cleared).toEqual([])
-    const spliced = spliceHoldTapsIntoDts(source, cleared)
+    const spliced = spliceHoldTapsIntoDts(source, cleared, parseDtsHoldTaps(source))
     expect(spliced).not.toContain('&mt {')
     expect(spliced).toContain('compatible = "zmk,keymap"')
     const before = parseKeymap(parseDtsKeymap(source))
@@ -582,5 +582,106 @@ hm: hm {
     expect(built.code).toContain('tapping-term-ms = <200>;')
     expect(built.code).toContain('tapping-term-ms = <400>;')
     expect(built.code).toContain('#ifdef SHORT_HOLD')
+  })
+
+  it('keeps a macro-timed hold-tap and an override byte-identical when a preset is added', () => {
+    const hmNode = `        hm: hm {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            tapping-term-ms = <TT>;
+            flavor = "balanced";
+            bindings = <&kp>, <&kp>;
+        };`
+    const mtBlock = `&mt {
+    tapping-term-ms = <200>;
+};`
+    const src = `${mtBlock}
+
+/ {
+    behaviors {
+${hmNode}
+    };
+
+    keymap {
+        compatible = "zmk,keymap";
+        default_layer { bindings = <&kp A &kp B>; };
+    };
+};
+`
+    const raw = parseDtsKeymap(src)
+    expect(raw.holdTaps).toBeUndefined()
+    const keymap = { ...parseKeymap(raw), holdTaps: ensureHoldTapPreset(undefined, '&as') }
+    const built = buildKeymapCode(TINY, keymap, { originalSource: src })
+    expect(built.code).toContain(hmNode)
+    expect(built.code).toContain(mtBlock)
+    expect(built.code).toContain('as: as {')
+  })
+
+  it('leaves the file own macro-timed &hm alone when the &hm preset is picked', () => {
+    const hmNode = `        hm: hm {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            tapping-term-ms = <TT>;
+            flavor = "balanced";
+            bindings = <&kp>, <&kp>;
+        };`
+    const src = `/ {
+    behaviors {
+${hmNode}
+    };
+
+    keymap {
+        compatible = "zmk,keymap";
+        default_layer { bindings = <&kp A &kp B>; };
+    };
+};
+`
+    const raw = parseDtsKeymap(src)
+    expect(raw.holdTaps).toBeUndefined()
+    const keymap = { ...parseKeymap(raw), holdTaps: ensureHoldTapPreset(undefined, '&hm') }
+    const built = buildKeymapCode(TINY, keymap, { originalSource: src })
+    expect(built.code).toContain(hmNode)
+    expect(built.code.match(/hm: hm \{/g)).toHaveLength(1)
+  })
+
+  it('keeps hold-trigger-key-positions in an override of a named node after a timing change', () => {
+    const source = `/ {
+    behaviors {
+        hm: hm {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            tapping-term-ms = <280>;
+            flavor = "balanced";
+            bindings = <&kp>, <&kp>;
+        };
+    };
+};
+
+&hm {
+    tapping-term-ms = <200>;
+    hold-trigger-key-positions = <0 1 2>;
+};
+`
+    const next = replaceHoldTapTiming(parseDtsHoldTaps(source), '&hm', { tappingTermMs: 150 })
+    const spliced = spliceHoldTapsIntoDts(source, next)
+    expect(spliced).toContain(
+      '&hm {\n    tapping-term-ms = <150>;\n    hold-trigger-key-positions = <0 1 2>;\n};'
+    )
+    expect(spliced).toContain('            tapping-term-ms = <150>;\n            flavor = "balanced";')
+    expect(parseDtsHoldTaps(spliced)[0]).toMatchObject({
+      code: '&hm',
+      tappingTermMs: 150,
+      flavor: 'balanced'
+    })
+  })
+
+  it('clears a removed &mt timing but keeps its other properties', () => {
+    const source = `&mt {\n    tapping-term-ms = <300>;\n    hold-trigger-key-positions = <0 1>;\n};\n`
+    const previous = parseDtsHoldTaps(source)
+    const cleared = replaceHoldTapTiming(previous, '&mt', { tappingTermMs: undefined })
+    expect(cleared).toEqual([])
+    expect(spliceHoldTapsIntoDts(source, cleared, previous)).toBe(
+      `&mt {\n    hold-trigger-key-positions = <0 1>;\n};\n`
+    )
   })
 })

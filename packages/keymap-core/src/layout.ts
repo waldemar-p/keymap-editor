@@ -18,15 +18,18 @@ export interface RenderTableOpts {
   eol?: LineEnding
 }
 
-/** Place bindings into physical rows/cols from the layout. */
+/**
+ * Split bindings into lines in key-index order, since parsing reads them back by index.
+ * A new line starts when `row` changes or `col` does not grow,
+ * so row/col only decide line breaks and column padding.
+ */
 function layerBindingGrid(
   layout: LayoutKey[],
   layer: string[]
 ): (string | undefined)[][] {
-  // Dense Map — sparse `row` indices (e.g. 0,2 with 1 unused) must not create
-  // holes in a JS array. Spreading those holes into Math.max yields NaN and an
-  // empty bindings block on save.
-  const rowsByIndex = new Map<number, (string | undefined)[]>()
+  const lines: (string | undefined)[][] = []
+  let line: (string | undefined)[] = []
+  let lineRow: number | undefined
   // First layout index that claimed each (row,col); detect silent overwrites.
   const claimed = new Map<string, number>()
 
@@ -36,8 +39,12 @@ function layerBindingGrid(
         throw new KeymapValidationError([`Empty encoded binding at layout index ${i}`])
       }
       const { row = 0, col } = layout[i]
-      const rowCells = rowsByIndex.get(row) ?? []
-      const colIndex = col ?? rowCells.length
+      if (row !== lineRow || (col !== undefined && col < line.length)) {
+        line = []
+        lines.push(line)
+        lineRow = row
+      }
+      const colIndex = col ?? line.length
       const cellKey = `${row},${colIndex}`
       const prior = claimed.get(cellKey)
       if (prior !== undefined) {
@@ -46,14 +53,11 @@ function layerBindingGrid(
         ])
       }
       claimed.set(cellKey, i)
-      rowCells[colIndex] = code
-      rowsByIndex.set(row, rowCells)
+      line[colIndex] = code
     }
   })
 
-  return [...rowsByIndex.keys()]
-    .sort((a, b) => a - b)
-    .map(row => rowsByIndex.get(row)!)
+  return lines
 }
 
 function columnCount(table: (string | undefined)[][]): number {

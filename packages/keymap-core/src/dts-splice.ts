@@ -6,7 +6,8 @@
 import {
   assertCanSpliceKeymap,
   findKeymapLayerNodes,
-  findZmkKeymapBlock
+  findZmkKeymapBlock,
+  layerNameFromNodeId
 } from './dts-keymap.js'
 import { scanDts, tokenizeBindings, uniqueDtsNodeId } from './dts-scan.js'
 import { dominantEol, type LineEnding } from './eol.js'
@@ -83,20 +84,46 @@ function layerNodeCutStart(source: string, labelStart: number): number {
 }
 
 /**
- * Replace bindings interiors (and add/remove trailing layer nodes by index)
+ * Indices of the original layer nodes to remove when the model has fewer layers.
+ * When `layerNames` match node names in document order (layers were only deleted),
+ * the nodes whose names are missing go, so the others keep their ids and props.
+ * Otherwise (e.g. a layer was also renamed) the trailing nodes go.
+ */
+function layerNodesToDrop(
+  existing: ReturnType<typeof findKeymapLayerNodes>,
+  layerCount: number,
+  layerNames: string[] | undefined
+): number[] {
+  const all = existing.map((_, i) => i)
+  const trailing = all.filter(i => i >= layerCount)
+  if (layerNames?.length !== layerCount) return trailing
+  const kept = new Set<number>()
+  let j = 0
+  for (const name of layerNames) {
+    while (j < existing.length && layerNameFromNodeId(existing[j].name) !== name) j++
+    if (j === existing.length) return trailing
+    kept.add(j++)
+  }
+  return all.filter(i => !kept.has(i))
+}
+
+/**
+ * Replace bindings interiors (and add/remove layer nodes)
  * inside `keymap { compatible = "zmk,keymap"; ... }`. Outside that block is byte-stable.
  * Unchanged interiors (token-equal to the encoded layer) are left byte-identical
  * so a no-op Save does not re-pad the table. Layer node ids are preserved by
- * index (UI layer names do not rename DTS nodes).
+ * index (UI layer names do not rename DTS nodes); on shrink, `layerNames` picks
+ * the deleted nodes (see `layerNodesToDrop`).
  */
 export function spliceBindingsIntoDts(
   original: string,
   input: {
     layout: LayoutKey[]
     layers: string[][]
+    layerNames?: string[]
   }
 ): string {
-  const { layout, layers } = input
+  const { layout, layers, layerNames } = input
   assertLayerKeyCounts(layout, layers)
 
   const eol = dominantEol(original)
@@ -111,9 +138,10 @@ export function spliceBindingsIntoDts(
   let result = original
 
   if (layers.length < existing.length) {
-    // Drop trailing layer nodes (from the end)
-    for (let i = existing.length - 1; i >= layers.length; i--) {
-      const node = existing[i]
+    const drop = layerNodesToDrop(existing, layers.length, layerNames)
+    // Drop from the end
+    for (let k = drop.length - 1; k >= 0; k--) {
+      const node = existing[drop[k]]
       result = result.slice(0, layerNodeCutStart(result, node.labelStart)) + result.slice(node.nodeEnd)
     }
     // Re-find remaining nodes after removals

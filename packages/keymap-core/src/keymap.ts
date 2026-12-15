@@ -457,7 +457,9 @@ export function generateKeymap(
  * Template / default_template name layer nodes as `default_layer` (index 0) or
  * `layer_${name}` from `layer_names` (sanitized, then `_2`/`_3` if that id is
  * taken); splice keeps existing DTS node ids by index and does not rename them
- * from UI names (ADR 0002). New spliced nodes use `layer_${index}` or `_2`/`_3`.
+ * from UI names (ADR 0002); a deleted layer takes its own node with it while
+ * the remaining `layer_names` still match the node ids, else trailing nodes go.
+ * New spliced nodes use `layer_${index}` or `_2`/`_3`.
  *
  * Optional model fields on every save path (`applyModelBlocks`):
  *
@@ -474,7 +476,7 @@ export function generateKeymap(
  * token). The same omit+warn rule applies to `conditionalLayers`
  * (`conditional_layers_unparsed`) and `holdTaps` (`hold_tap_timing_unparsed`).
  * UI clear-all must set `combos: []` explicitly so Save can drop the block.
- * On the splice path, combos / conditional layers / hold-taps stay
+ * On the splice path, combos / conditional layers / hold-taps / sensor-bindings stay
  * byte-identical when fingerprints match a reparse of `originalSource`.
  */
 export function buildKeymapCode(
@@ -510,7 +512,8 @@ export function buildKeymapCode(
     }
     const spliced = spliceBindingsIntoDts(originalSource, {
       layout,
-      layers
+      layers,
+      layerNames: keymap.layer_names
     })
     return {
       code: applyModelBlocks(spliced, keymap, parseOriginalModel(originalSource)),
@@ -560,6 +563,10 @@ function conditionalLayerFingerprint(rule: ZmkConditionalLayer): string {
   return `${rule.id}\n${encodeConditionalLayerFingerprint(rule)}`
 }
 
+function sensorRowFingerprint(row: KeyBindingNode[]): string {
+  return row.map(encodeKeyBinding).join('\n')
+}
+
 function holdTapFingerprint(node: ZmkHoldTap): string {
   return `${node.code}\n${encodeHoldTapFingerprint(node)}`
 }
@@ -573,7 +580,7 @@ function applyModelBlocks(
   const result = applyRgbLayerRecipe(
     applyHoldTaps(
       applyConditionalLayers(
-        applyCombos(applySensorBindings(code, keymap), keymap, original),
+        applyCombos(applySensorBindings(code, keymap, original), keymap, original),
         keymap,
         original
       ),
@@ -590,8 +597,15 @@ function applyRgbLayerRecipe(code: string, keymap: ParsedKeymap): string {
   return spliceRgbLayerRecipeIntoDts(code)
 }
 
-function applySensorBindings(code: string, keymap: ParsedKeymap): string {
+function applySensorBindings(
+  code: string,
+  keymap: ParsedKeymap,
+  original?: ParsedKeymap
+): string {
   if (keymap.sensorBindings === undefined) return code
+  if (fingerprintsMatch(keymap.sensorBindings, original?.sensorBindings, sensorRowFingerprint)) {
+    return code
+  }
   const block = findZmkKeymapBlock(code)
   if (!block) return code
   const nodes = findKeymapLayerNodes(code, block)
@@ -642,7 +656,9 @@ function applyHoldTaps(
   if (fingerprintsMatch(keymap.holdTaps, original?.holdTaps, holdTapFingerprint)) {
     return code
   }
-  return spliceHoldTapsIntoDts(code, keymap.holdTaps)
+  // The original parsed but its hold-taps did not (macro timing, #if): add new nodes, leave the file's own alone.
+  const keepExisting = original !== undefined && original.holdTaps === undefined
+  return spliceHoldTapsIntoDts(code, keymap.holdTaps, original?.holdTaps, keepExisting)
 }
 
 /**

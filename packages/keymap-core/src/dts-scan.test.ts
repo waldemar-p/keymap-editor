@@ -5,6 +5,7 @@ import { KeymapValidationError } from './errors.js'
 import {
   escapeRegExp,
   findAngleProp,
+  findAnglePropStatement,
   findNamedBlock,
   hasBoolProp,
   hasPreprocessorConditional,
@@ -73,6 +74,22 @@ describe('findAngleProp', () => {
     const interior = findAngleProp(masked, { start: 0, end: masked.length }, 'vals')
     expect(interior).not.toBeNull()
     expect(src.slice(interior!.start, interior!.end)).toBe('<1> <2>')
+  })
+})
+
+describe('findAnglePropStatement', () => {
+  it('spans every comma-separated group through the trailing semicolon', () => {
+    const src = 'x { sensor-bindings = <&inc_dec_kp A B>,\n  <&inc_dec_kp C D> ; y = <1>; }'
+    const masked = maskDts(src)
+    const found = findAnglePropStatement(masked, { start: 0, end: masked.length }, 'sensor-bindings')
+    expect(found).not.toBeNull()
+    expect(src.slice(found!.statement.start, found!.statement.end)).toBe(
+      'sensor-bindings = <&inc_dec_kp A B>,\n  <&inc_dec_kp C D> ;'
+    )
+    expect(found!.interiors.map(r => src.slice(r.start, r.end))).toEqual([
+      '&inc_dec_kp A B',
+      '&inc_dec_kp C D'
+    ])
   })
 })
 

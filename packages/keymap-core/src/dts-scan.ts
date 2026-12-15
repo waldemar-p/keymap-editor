@@ -255,28 +255,35 @@ export function findAngleProp(
   const m = re.exec(slice)
   if (!m) return null
   const contentStart = bodyRange.start + m.index + m[0].length
+  const close = closingAngle(masked, contentStart, bodyRange.end)
+  return close < 0 ? null : { start: contentStart, end: close }
+}
+
+/** Index of the `>` that closes an interior starting at `contentStart`, or -1. */
+function closingAngle(masked: string, contentStart: number, end: number): number {
   let depth = 1
-  for (let i = contentStart; i < bodyRange.end; i++) {
+  for (let i = contentStart; i < end; i++) {
     if (masked[i] === '<') depth++
     else if (masked[i] === '>') {
       depth--
-      if (depth === 0) return { start: contentStart, end: i }
+      if (depth === 0) return i
     }
   }
-  return null
+  return -1
 }
 
 /**
- * Full `prop = <...>;` statement span (prop name through trailing `;`), or null.
+ * Full `prop = <...>, <...>;` statement span (prop name through trailing `;`)
+ * and the interior of every comma-separated `<...>` group, or null.
  */
 export function findAnglePropStatement(
   masked: string,
   bodyRange: DtsRange,
   prop: string
-): { statement: DtsRange; interior: DtsRange } | null {
-  const interior = findAngleProp(masked, bodyRange, prop)
-  if (!interior) return null
-  const slice = masked.slice(bodyRange.start, interior.start)
+): { statement: DtsRange; interiors: DtsRange[] } | null {
+  const first = findAngleProp(masked, bodyRange, prop)
+  if (!first) return null
+  const slice = masked.slice(bodyRange.start, first.start)
   const re = cachedPropRe(
     ANGLE_PROP_END_RE,
     prop,
@@ -285,10 +292,31 @@ export function findAnglePropStatement(
   const m = re.exec(slice)
   if (!m) return null
   const stmtStart = bodyRange.start + m.index
-  let stmtEnd = interior.end + 1
+  const interiors = [first]
+  let stmtEnd = first.end + 1
+  const groupStart = /\s*,\s*</y
+  for (;;) {
+    groupStart.lastIndex = stmtEnd
+    if (!groupStart.exec(masked) || groupStart.lastIndex > bodyRange.end) break
+    const close = closingAngle(masked, groupStart.lastIndex, bodyRange.end)
+    if (close < 0) break
+    interiors.push({ start: groupStart.lastIndex, end: close })
+    stmtEnd = close + 1
+  }
   while (stmtEnd < bodyRange.end && /[ \t\r\n]/.test(masked[stmtEnd])) stmtEnd++
   if (masked[stmtEnd] === ';') stmtEnd++
-  return { statement: { start: stmtStart, end: stmtEnd }, interior }
+  return { statement: { start: stmtStart, end: stmtEnd }, interiors }
+}
+
+/** Interiors of all `<...>` groups of `prop`, joined by a space, or null when absent. */
+export function anglePropText(
+  masked: string,
+  bodyRange: DtsRange,
+  prop: string
+): string | null {
+  const found = findAnglePropStatement(masked, bodyRange, prop)
+  if (!found) return null
+  return found.interiors.map(r => masked.slice(r.start, r.end)).join(' ')
 }
 
 /**

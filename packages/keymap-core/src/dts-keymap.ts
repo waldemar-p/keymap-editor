@@ -17,6 +17,7 @@ import { parseDtsConditionalLayersDetailed } from './dts-conditional-layers.js'
 import { detectRgbLayerRecipeFromDts } from './behavior-recipes.js'
 import { parseDtsHoldTapsDetailed } from './dts-behaviors.js'
 import {
+  anglePropText,
   findAngleProp,
   findNamedBlock,
   findNamedBlocks,
@@ -148,6 +149,11 @@ export function findKeymapLayerNodes(
   return nodes
 }
 
+/** Model layer name for a layer node id (`layer_names` on parse). */
+export function layerNameFromNodeId(id: string): string {
+  return id === 'default_layer' ? 'default' : id
+}
+
 function expandMacros(
   text: string,
   compiled: CompiledMacros,
@@ -209,12 +215,12 @@ export function keymapBindingsText(source: string): string | null {
   if (block) {
     for (const node of findKeymapLayerNodes(source, block, scan)) {
       parts.push(masked.slice(node.bindingsInterior.start, node.bindingsInterior.end))
-      const sensor = findAngleProp(
+      const sensor = anglePropText(
         masked,
         { start: node.openBrace + 1, end: node.closeBrace },
         'sensor-bindings'
       )
-      if (sensor) parts.push(masked.slice(sensor.start, sensor.end))
+      if (sensor !== null) parts.push(sensor)
     }
   }
 
@@ -335,19 +341,18 @@ export function parseDtsKeymap(
     )
     if (hasUnparsedFragment) anyUnparsedFragment = true
     layers.push(binds)
-    layer_names.push(node.name === 'default_layer' ? 'default' : node.name)
+    layer_names.push(layerNameFromNodeId(node.name))
 
-    const sensorInterior = findAngleProp(
+    const sensorRaw = anglePropText(
       masked,
       { start: node.openBrace + 1, end: node.closeBrace },
       'sensor-bindings'
     )
-    if (!sensorInterior) {
+    if (sensorRaw === null) {
       sensorRows.push([])
       continue
     }
     anySensor = true
-    const sensorRaw = masked.slice(sensorInterior.start, sensorInterior.end)
     if (macrosAppearInText(sensorRaw, compiled)) anyMacroExpanded = true
     const sensorTok = tokenizeBindingsDetailed(
       expandMacros(sensorRaw, compiled, warnings)
@@ -398,7 +403,9 @@ export function parseDtsKeymap(
 
   const conditionalParsed = parseDtsConditionalLayersDetailed(source, scan)
   let ownedConditional: ZmkConditionalLayer[] | undefined
-  if (conditionalParsed.unparsed) {
+  if (conditionalParsed.preprocessorConditional) {
+    addWarning(warnings, 'preprocessor_conditional')
+  } else if (conditionalParsed.unparsed) {
     addWarning(warnings, 'conditional_layers_unparsed')
   } else if (conditionalParsed.rules.length > 0) {
     ownedConditional = conditionalParsed.rules

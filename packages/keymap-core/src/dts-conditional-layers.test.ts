@@ -171,6 +171,56 @@ describe('parseDtsConditionalLayers', () => {
     const built = buildKeymapCode(TINY, parseKeymap(raw), { originalSource: src })
     expect(built.code).toContain('tri_lbl: tri {')
   })
+
+  const IFDEF_BLOCK = `    conditional_layers {
+        compatible = "zmk,conditional-layers";
+#ifdef BOARD_HAS_ADJUST
+        tri {
+            if-layers = <1 2>;
+            then-layer = <3>;
+        };
+#else
+        alt {
+            if-layers = <0 1>;
+            then-layer = <2>;
+        };
+#endif
+    };`
+  const IFDEF_SRC = `/ {
+    keymap {
+        compatible = "zmk,keymap";
+        default_layer { bindings = <&kp A &kp B>; };
+        lower { bindings = <&kp C &kp D>; };
+        raise { bindings = <&kp E &kp F>; };
+        adjust { bindings = <&kp G &kp H>; };
+    };
+
+${IFDEF_BLOCK}
+};
+`
+
+  it('omits rules when #ifdef wraps nodes so Save keeps both branches', () => {
+    const raw = parseDtsKeymap(IFDEF_SRC)
+    expect(raw.conditionalLayers).toBeUndefined()
+    expect(raw.warnings).toContain('preprocessor_conditional')
+    expect(raw.warnings).not.toContain('conditional_layers_unparsed')
+  })
+
+  it('keeps an #ifdef block byte-identical after a layer delete', () => {
+    const km = parseKeymap(parseDtsKeymap(IFDEF_SRC))
+    // Same steps as the editor's deleteLayer for index 3.
+    const next: ParsedKeymap = {
+      ...km,
+      layers: km.layers.slice(0, 3),
+      layer_names: km.layer_names?.slice(0, 3)
+    }
+    if (km.conditionalLayers) {
+      next.conditionalLayers = remapConditionalLayersAfterDelete(km.conditionalLayers, 3)
+    }
+    const built = buildKeymapCode(TINY, next, { originalSource: IFDEF_SRC })
+    expect(built.code).toContain(IFDEF_BLOCK)
+    expect(built.code).not.toContain('adjust {')
+  })
 })
 
 describe('spliceConditionalLayersIntoDts', () => {

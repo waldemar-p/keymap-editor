@@ -5,6 +5,7 @@
 
 import {
   findNamedBlock,
+  hasPreprocessorConditional,
   iterateChildNodes,
   matchBrace,
   scanDts,
@@ -36,6 +37,11 @@ export interface DtsConditionalLayersParse {
    * were not fully numeric. Save must omit `conditionalLayers`.
    */
   unparsed: boolean
+  /**
+   * True when `#if` / `#ifdef` / `#else` sit inside the conditional_layers block.
+   * Save must omit `conditionalLayers` (`preprocessor_conditional`).
+   */
+  preprocessorConditional: boolean
 }
 
 /**
@@ -54,7 +60,10 @@ export function parseDtsConditionalLayersDetailed(
   const block = findNamedBlock(source, scan, 'conditional_layers', {
     compatible: 'zmk,conditional-layers'
   })
-  if (!block) return { rules: [], unparsed: false }
+  if (!block) return { rules: [], unparsed: false, preprocessorConditional: false }
+  if (hasPreprocessorConditional(masked, { start: block.bodyStart, end: block.bodyEnd })) {
+    return { rules: [], unparsed: false, preprocessorConditional: true }
+  }
 
   const rules: ZmkConditionalLayer[] = []
   let unparsed = false
@@ -73,7 +82,7 @@ export function parseDtsConditionalLayersDetailed(
     }
     rules.push({ id: name, ifLayers: ifLayers.values, thenLayer: thenLayer.value })
   }
-  return { rules, unparsed }
+  return { rules, unparsed, preprocessorConditional: false }
 }
 
 function sanitizeNodeId(id: string): string {

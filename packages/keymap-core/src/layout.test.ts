@@ -134,6 +134,24 @@ describe('renderTable', () => {
     expect(rendered).toContain('\r\n')
     expect(rendered.split('\r\n')).toHaveLength(2)
   })
+
+  it('keeps key-index order when rows run backwards', () => {
+    const layout: LayoutKey[] = [
+      { x: 0, y: 1, row: 1, col: 0 },
+      { x: 0, y: 0, row: 0, col: 0 }
+    ]
+    const rendered = renderTable(layout, ['&kp A', '&kp B'], { columnSeparator: ' ' })
+    expect(rendered).toBe('&kp A   \n&kp B  ')
+  })
+
+  it('starts a new line when col runs backwards within a row', () => {
+    const layout: LayoutKey[] = [
+      { x: 1, y: 0, row: 0, col: 1 },
+      { x: 0, y: 0, row: 0, col: 0 }
+    ]
+    const rendered = renderTable(layout, ['&kp A', '&kp B'], { columnSeparator: ' ' })
+    expect(rendered).toBe('        &kp A   \n&kp B  ')
+  })
 })
 
 describe('inferRectangularLayout', () => {
@@ -266,5 +284,33 @@ describe('buildKeymapCode with gapped rows', () => {
     expect(result.code).toContain('&kp C')
     expect(result.code).toContain('&kp D')
     expect(result.json).toContain('&kp Z')
+  })
+})
+
+describe('buildKeymapCode with rows out of key order', () => {
+  it('saves bindings in key-index order', () => {
+    const original = `/ {
+    keymap {
+        compatible = "zmk,keymap";
+        default_layer {
+            bindings = <
+&kp X &kp Y
+            >;
+        };
+    };
+};
+`
+    const result = buildKeymapCode(
+      [
+        { x: 0, y: 1, row: 1, col: 0 },
+        { x: 0, y: 0, row: 0, col: 0 }
+      ],
+      parseKeymap({ layers: [['&kp A', '&kp B']], layer_names: ['default'] }),
+      { originalSource: original }
+    )
+
+    expect(result.mode).toBe('splice')
+    const bindings = result.code.match(/bindings = <([\s\S]*?)>;/)![1]
+    expect(bindings.trim().split(/\s+/).join(' ')).toBe('&kp A &kp B')
   })
 })

@@ -769,44 +769,84 @@ function insertAtLine(source: string, closeBrace: number, text: string, eol: Lin
   return { start, end: start, text: `${text}${eol}` }
 }
 
+/** Model timing limited to the keys the `&code { … }` override already sets. */
+function timingForOverrideOf(
+  node: ZmkHoldTap,
+  source: string,
+  masked: string,
+  span: HoldTapSpan
+): ZmkHoldTap {
+  const { timing } = readTiming(source, masked, span.open + 1, span.close)
+  return {
+    code: node.code,
+    flavor: 'flavor' in timing ? node.flavor : undefined,
+    tappingTermMs: 'tappingTermMs' in timing ? node.tappingTermMs : undefined,
+    quickTapMs: 'quickTapMs' in timing ? node.quickTapMs : undefined,
+    requirePriorIdleMs: 'requirePriorIdleMs' in timing ? node.requirePriorIdleMs : undefined
+  }
+}
+
 /**
  * Update hold-tap timing in place and insert nodes that are not in the file yet.
  * Other lines in a node stay. An absent field on the keymap skips this entirely.
+ * Nodes and overrides the list does not name stay byte-identical,
+ * except an override whose code `previous` (the list parsed from `source`) has and `holdTaps` lacks:
+ * its timing is cleared, and the block goes once nothing else is left in it.
  */
-export function spliceHoldTapsIntoDts(source: string, holdTaps: readonly ZmkHoldTap[]): string {
+export function spliceHoldTapsIntoDts(
+  source: string,
+  holdTaps: readonly ZmkHoldTap[],
+  previous: readonly ZmkHoldTap[] = [],
+  keepExisting = false
+): string {
   const eol = dominantEol(source)
   const scan = scanDts(source)
   const { masked } = scan
   const { spans } = collectHoldTapSpans(source, scan)
   const byCode = new Map(holdTaps.map(node => [node.code, node]))
+  const removed = new Set(previous.map(node => node.code).filter(code => !byCode.has(code)))
   const edits: TextEdit[] = []
   const patchedNamed = new Set<string>()
-  const patchedOverride = new Set<string>()
+  const patched = new Set<string>()
 
   for (const span of spans) {
     const node = byCode.get(span.code)
-    if (!node || (span.kind === 'override' && !node.override) || (span.kind === 'named' && node.override)) {
-      let start = span.blockStart
-      let end = span.blockEnd
-      end = eatFollowingEol(source, end)
-      start = eatPrecedingEol(source, start)
-      edits.push({ start, end, text: '' })
+    if (keepExisting) {
+      if (node && span.kind === 'named') patchedNamed.add(span.code)
+      if (node) patched.add(span.code)
       continue
     }
     const body = source.slice(span.open + 1, span.close)
     const indent = innerIndentOf(body, '    ')
+    if (!node) {
+      if (span.kind !== 'override' || !removed.has(span.code)) continue
+      const cleared = patchTiming(body, { code: span.code }, indent, eol)
+      if (cleared.trim() === '') {
+        const start = eatPrecedingEol(source, span.blockStart)
+        const end = eatFollowingEol(source, span.blockEnd)
+        edits.push({ start, end, text: '' })
+      } else {
+        edits.push({ start: span.open + 1, end: span.close, text: cleared })
+      }
+      continue
+    }
+    // An override on a named node: its values win, so keep them in step with the model.
+    const timing =
+      span.kind === 'override' && !node.override
+        ? timingForOverrideOf(node, source, masked, span)
+        : node
     edits.push({
       start: span.open + 1,
       end: span.close,
-      text: patchTiming(body, node, indent, eol)
+      text: patchTiming(body, timing, indent, eol)
     })
     if (span.kind === 'named') patchedNamed.add(span.code)
-    else patchedOverride.add(span.code)
+    patched.add(span.code)
   }
 
   const missingNamed = holdTaps.filter(node => !node.override && !patchedNamed.has(node.code))
   const missingOverrides = holdTaps.filter(
-    node => node.override && !patchedOverride.has(node.code) && hasTiming(node)
+    node => node.override && !patched.has(node.code) && hasTiming(node)
   )
 
   if (missingNamed.length > 0) {
