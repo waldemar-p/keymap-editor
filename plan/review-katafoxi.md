@@ -200,7 +200,7 @@ Depends on: none
 
 ### S-34 Run the firmware build as a server inside the compose network
 `docker/zmk-build.py --serve` answers `POST /build` (202, or 409 while a build runs) and `GET /status` (state, log tail, built files). The `firmware-runner` service starts with `up` and publishes no port; only the `app` container reaches it.
-- [ ] `POST /build` starts a build; `GET /status` reports `running`, then `success` with the file names
+- [x] `POST /build` starts a build; `GET /status` reports `running`, then `success` with the file names
 - [x] A second `POST /build` during a build returns 409
 - [x] `run --rm firmware` still builds from the command line
 Depends on: S-32
