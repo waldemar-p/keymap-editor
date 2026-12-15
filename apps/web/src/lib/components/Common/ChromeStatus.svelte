@@ -4,27 +4,48 @@
     dirty,
     label,
     title,
-    class: className = ''
+    class: className = '',
+    onclick,
+    active = false
   }: {
     dirty: boolean
     /** Short chip text in both states (Changed / Saved). */
     label: string
     title: string
     class?: string
+    /** Makes the chip a toggle button; `title` is then replaced by the button hint. */
+    onclick?: () => void
+    active?: boolean
   } = $props()
 </script>
 
-<span
-  class="chrome-status {className}"
-  class:dirty
-  class:clean={!dirty}
-  aria-live="polite"
-  aria-label={title}
-  {title}
->
-  <span class="status-dot" aria-hidden="true"></span>
-  {label}
-</span>
+{#if onclick}
+  <button
+    type="button"
+    class="chrome-status button {className}"
+    class:dirty
+    class:clean={!dirty}
+    aria-live="polite"
+    aria-pressed={active}
+    title="Show changed keys"
+    {onclick}
+  >
+    <span class="status-dot" aria-hidden="true"></span>
+    {label}
+  </button>
+{:else}
+  <span
+    class="chrome-status {className}"
+    class:dirty
+    class:clean={!dirty}
+    aria-live="polite"
+    aria-label={title}
+    {title}
+  >
+    <span class="status-dot" aria-hidden="true"></span>
+    {label}
+  </span>
+{/if}
 
 <style>
   .chrome-status {
@@ -38,6 +59,18 @@
     font-size: var(--font-md);
     font-weight: 600;
     white-space: nowrap;
+  }
+
+  .button {
+    border: 0;
+    font: inherit;
+    font-size: var(--font-md);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .button[aria-pressed='true'] {
+    box-shadow: inset 0 0 0 1px currentColor;
   }
 
   .status-dot {

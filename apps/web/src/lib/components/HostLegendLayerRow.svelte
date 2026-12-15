@@ -15,6 +15,8 @@
     index: number
     name: string
     marked: boolean
+    /** Unpublished key changes on this layer. */
+    changed: number
     binding: KeyBindingNode | undefined
     /** Full rule sentence for the layer this rule turns on. */
     whenTitle?: string | null
@@ -114,7 +116,7 @@
   class:raw={row.index === 0 && layer0Raw}
   class:when-then={!!row.whenTitle}
   class:when-peer={row.peer === true}
-  style={editor.layerTonesOn ? layerToneStyle(row.index) : undefined}
+  style={editor.layerTonesOn || editor.changesViewOn ? layerToneStyle(row.index) : undefined}
   onmouseenter={interactive ? hoverLayer : undefined}
   onmouseleave={interactive ? clearHover : undefined}
 >
@@ -160,6 +162,12 @@
       {:else}
         <span class="eye-spacer"></span>
         {row.name}
+      {/if}
+      {#if row.changed > 0}
+        <span
+          class="changed-count"
+          aria-label={`${row.changed} changed ${row.changed === 1 ? 'key' : 'keys'}`}
+        >{row.changed}</span>
       {/if}
     </div>
   </th>
@@ -277,6 +285,17 @@
     background: var(--surface);
     color: var(--text);
     cursor: text;
+  }
+
+  .changed-count {
+    min-width: 1.4em;
+    padding: 0 4px;
+    border-radius: 999px;
+    color: var(--text);
+    background: color-mix(in srgb, var(--layer-tone, var(--warn)) 55%, transparent);
+    font-size: var(--font-xs);
+    font-weight: 600;
+    text-align: center;
   }
 
   .row-head :global(.delete) {

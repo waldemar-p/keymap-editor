@@ -54,7 +54,8 @@
   let sizerWidth = $state(0)
   let sizerHeight = $state(0)
   const busy = $derived(renamingIndex != null || pendingDelete != null || editingWhen)
-  const open = $derived(forceOpen || hovered || focused || busy)
+  const readOnly = $derived(editor.changesViewOn)
+  const open = $derived(forceOpen || readOnly || hovered || focused || busy)
 
   function captureRestingSize() {
     const body = panelEl?.querySelector('.legend-body')
@@ -70,6 +71,7 @@
         index,
         name,
         marked: markedLayers.includes(index),
+        changed: editor.changesSummary.perLayer.get(index) ?? 0,
         binding: editor.draftKeymap?.layers[index]?.[anchorIndex],
         whenTitle: conditionalLayerWhenTitle(conditionalRules, index, layerNames),
         peer: conditionalLayerRowPeer(index, editor.legendHover, conditionalRules)
@@ -82,7 +84,9 @@
     return sample.length > 0 ? sample : allRows.slice(0, 1)
   })
   const visibleRows = $derived(
-    (open ? allRows : restingRows).filter(row => !multilang || row.index === 0)
+    (open ? allRows : restingRows).filter(
+      row => !multilang || editor.changesViewOn || row.index === 0
+    )
   )
 
   const columnCount = $derived(
@@ -191,7 +195,7 @@
               {#each columns as column, index (column.language)}
                 <HostLegendLanguageHead
                   {column}
-                  interactive
+                  interactive={!readOnly}
                   groupStart={index > 0}
                   languagesStacked={multilang}
                   bind:pickingFor
@@ -199,7 +203,7 @@
                   bind:openProfile
                 />
               {/each}
-              {#if pickingNew || addable.length > 0}
+              {#if !readOnly && (pickingNew || addable.length > 0)}
                 <HostLegendLanguageHead
                   interactive
                   bind:pickingFor
@@ -214,16 +218,16 @@
               <HostLegendLayerRow
                 {row}
                 {columns}
-                interactive
+                interactive={!readOnly}
                 canDelete={layerNames.length > 1}
-                showAddColumn={pickingNew || addable.length > 0}
+                showAddColumn={!readOnly && (pickingNew || addable.length > 0)}
                 bind:renamingIndex
                 bind:editing
                 bind:pendingDelete
               />
             {/each}
           </tbody>
-          {#if open}
+          {#if open && !readOnly}
             <tfoot>
               <tr>
                 <th colspan={columnCount}>

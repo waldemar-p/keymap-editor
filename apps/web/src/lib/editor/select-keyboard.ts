@@ -79,6 +79,7 @@ export async function selectKeyboard(this: EditorState, event: KeyboardSelection
   }
   this.layout = event.layout ?? null
   this.comboMode = false
+  this.changesView = false
   this.activeComboId = null
   this.comboNotice = null
   const km = event.keymap ?? null
@@ -168,6 +169,7 @@ export async function _preserveGithubSession(this: EditorState,
   )
   if (adopted !== this.draftKeymap) this.draftKeymap = adopted
   this.comboMode = false
+  this.changesView = false
   this.activeComboId = null
   this.comboNotice = null
   this.saveNotice = null

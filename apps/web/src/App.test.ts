@@ -205,6 +205,39 @@ describe('App chrome', () => {
     expect(target.querySelector('.layer-slot.unpublished')?.getAttribute('title')).toBe('Was &kp A')
   })
 
+  it('makes the Changed chip a button only while dirty and lists non-key changes below the board', async () => {
+    await renderApp()
+    await loadKeyboard(localSelection())
+    const chip = () => target.querySelector('.publish-status')
+    expect(chip()?.tagName).toBe('SPAN')
+
+    editor.updateKeymap({ ...km('M'), layer_names: ['Main'] })
+    flushSync()
+    expect(chip()?.tagName).toBe('BUTTON')
+    expect(chip()?.getAttribute('title')).toBe('Show changed keys')
+    expect(chip()?.getAttribute('aria-pressed')).toBe('false')
+    expect(target.querySelector('.changes-list')).toBeNull()
+
+    ;(chip() as HTMLButtonElement).click()
+    flushSync()
+    expect(editor.changesViewOn).toBe(true)
+    expect(chip()?.getAttribute('aria-pressed')).toBe('true')
+    const list = target.querySelector('.board-stack > .changes-list')
+    expect(list?.textContent).toContain('Layer 0 renamed: default → Main')
+
+    ;(chip() as HTMLButtonElement).click()
+    flushSync()
+    expect(target.querySelector('.changes-list')).toBeNull()
+
+    ;(chip() as HTMLButtonElement).click()
+    flushSync()
+    editor.undo()
+    flushSync()
+    expect(editor.changesViewOn).toBe(false)
+    expect(target.querySelector('.changes-list')).toBeNull()
+    expect(chip()?.tagName).toBe('SPAN')
+  })
+
   it('keeps or discards the draft from the confirm dialog', async () => {
     await renderApp()
     await loadKeyboard(localSelection())

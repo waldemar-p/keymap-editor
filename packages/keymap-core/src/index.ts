@@ -4,9 +4,11 @@ export * from './layout.js'
 export * from './keymap.js'
 export * from './keymap-clone.js'
 export * from './keyboard-bundle.js'
-export type { KeymapChange } from './keymap-diff.js'
+export type { KeymapChange, KeymapChangesView } from './keymap-diff.js'
 export {
   diffKeymaps,
+  formatKeymapChange,
+  keymapChangesView,
   keymapsAreEqual,
   summarizeKeymapDiff
 } from './keymap-diff.js'

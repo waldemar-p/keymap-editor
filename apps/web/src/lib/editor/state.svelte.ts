@@ -12,6 +12,7 @@ import {
   encodeHostKeymapSnapshot,
   getBehaviorCatalog,
   getKeycodeCatalog,
+  keymapChangesView,
   resetHostLayoutRegistry,
   standardHostLegendView,
   standardLayerView,
@@ -214,14 +215,13 @@ export class EditorState {
     return symbolAlign(pair.left, pair.right, { winMerge: pair.winMerge })
   })
 
-  /** Encoded binding before the unpublished edit, keyed by `keyIndex:layer`. */
-  unpublishedBefore = $derived.by(() => {
-    const map = new Map<string, string>()
-    for (const change of this._changes) {
-      if (change.type === 'binding') map.set(`${change.index}:${change.layer}`, change.before)
-    }
-    return map
-  })
+  /** Draft changes split for the board (keyed `keyIndex:layer`) and the list. */
+  changesSummary = $derived(keymapChangesView(this._changes))
+
+  /** Session mode: read-only board of the unpublished key changes. */
+  changesView = $state(false)
+  /** The view only exists while the keymap has changes. */
+  changesViewOn = $derived(this.changesView && this.isDirty)
 
   setLegendHover(hover: LegendHover | null) {
     if (legendHoversEqual(this.legendHover, hover)) return
@@ -258,6 +258,7 @@ export class EditorState {
     this.clearHistory()
     this.saving = false
     this.comboMode = false
+    this.changesView = false
     this.activeComboId = null
     this.comboNotice = null
     this.saveNotice = null

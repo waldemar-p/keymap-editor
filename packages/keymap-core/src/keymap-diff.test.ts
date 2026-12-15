@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   diffKeymaps,
   formatKeymapChange,
+  keymapChangesView,
   keymapsAreEqual,
   summarizeKeymapDiff
 } from './keymap-diff.js'
@@ -159,13 +160,13 @@ describe('formatKeymapChange', () => {
         before: 'Nav',
         after: 'Navigation'
       })
-    ).toBe('L1: Nav → Navigation')
+    ).toBe('Layer 1 renamed: Nav → Navigation')
     expect(formatKeymapChange({ type: 'layer_add', layer: 2, name: 'Sym' })).toBe(
-      'L2 added: Sym'
+      'Layer 2 added: Sym'
     )
     expect(
       formatKeymapChange({ type: 'layer_remove', layer: 1, name: 'Nav' })
-    ).toBe('L1 removed: Nav')
+    ).toBe('Layer 1 removed: Nav')
     expect(
       formatKeymapChange({
         type: 'combo',
@@ -173,7 +174,7 @@ describe('formatKeymapChange', () => {
         before: '',
         after: '[0 1] &kp ESC all'
       })
-    ).toBe('combo_esc added: [0 1] &kp ESC all')
+    ).toBe('Combo combo_esc added: [0 1] &kp ESC all')
     expect(
       formatKeymapChange({
         type: 'combo',
@@ -181,7 +182,69 @@ describe('formatKeymapChange', () => {
         before: '[0 1] &kp ESC all',
         after: ''
       })
-    ).toBe('combo_esc removed: [0 1] &kp ESC all')
+    ).toBe('Combo combo_esc removed: [0 1] &kp ESC all')
+  })
+
+  it('names only the changed hold-tap fields', () => {
+    expect(
+      formatKeymapChange({
+        type: 'hold_tap',
+        id: 'hm',
+        before: 'node|hm|200|||balanced|&kp,&kp|',
+        after: 'node|hm|180|150||tap-preferred|&kp,&kp|'
+      })
+    ).toBe(
+      'Hold-tap hm: tapping-term-ms 200 → 180, quick-tap-ms (unset) → 150, flavor balanced → tap-preferred'
+    )
+    expect(
+      formatKeymapChange({
+        type: 'hold_tap',
+        id: 'hm',
+        before: '',
+        after: 'node|hm|200|||balanced|&kp,&kp|'
+      })
+    ).toBe('Hold-tap hm added: node|hm|200|||balanced|&kp,&kp|')
+  })
+})
+
+describe('keymapChangesView', () => {
+  it('splits bindings from other changes', () => {
+    const rename = {
+      type: 'layer_rename' as const,
+      layer: 1,
+      before: 'Nav',
+      after: 'Navigation'
+    }
+    const combo = {
+      type: 'combo' as const,
+      id: 'combo_esc',
+      before: '',
+      after: '[0 1] &kp ESC all'
+    }
+    const view = keymapChangesView([
+      { type: 'binding', layer: 2, index: 3, before: '&kp A', after: '&kp B' },
+      rename,
+      { type: 'binding', layer: 2, index: 4, before: '', after: '&kp C' },
+      { type: 'binding', layer: 0, index: 1, before: '&kp D', after: '' },
+      combo
+    ])
+    expect(view.bindings.get('3:2')).toEqual({ before: '&kp A', after: '&kp B' })
+    expect(view.bindings.get('4:2')).toEqual({ before: '', after: '&kp C' })
+    expect(view.bindings.get('1:0')).toEqual({ before: '&kp D', after: '' })
+    expect(view.bindings.size).toBe(3)
+    expect([...view.perLayer]).toEqual([
+      [2, 2],
+      [0, 1]
+    ])
+    expect(view.layers).toEqual([0, 2])
+    expect(view.other).toEqual([rename, combo])
+  })
+
+  it('is empty without changes', () => {
+    const view = keymapChangesView([])
+    expect(view.bindings.size).toBe(0)
+    expect(view.layers).toEqual([])
+    expect(view.other).toEqual([])
   })
 })
 

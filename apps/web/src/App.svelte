@@ -22,6 +22,7 @@
   import github from './lib/github/api.svelte.js'
   import FirmwareBuild from './lib/components/FirmwareBuild.svelte'
   import LocalFirmwareBuild from './lib/components/LocalFirmwareBuild.svelte'
+  import ChangesList from './lib/components/ChangesList.svelte'
   import ChromeStatus from './lib/components/Common/ChromeStatus.svelte'
   import Button from './lib/components/Common/Button.svelte'
 
@@ -191,6 +192,8 @@
                     ? 'Ready'
                     : 'Saved'}
                 title={editor.statusText}
+                onclick={editor.isDirty ? () => editor.toggleChangesView() : undefined}
+                active={editor.changesViewOn}
               />
               <Button
                 variant="danger"
@@ -385,6 +388,9 @@
         layerView={editor.layerView}
         legendHover={editor.legendHover}
       />
+      {#if editor.changesViewOn}
+        <ChangesList />
+      {/if}
     {/if}
   </div>
 </Loader>
@@ -560,7 +566,7 @@
     min-width: 0;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
     background: var(--stage-bg);
   }
 

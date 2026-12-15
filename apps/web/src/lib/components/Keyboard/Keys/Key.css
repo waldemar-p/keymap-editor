@@ -149,6 +149,30 @@
 .key .layer-slot.unpublished {
   background-color: color-mix(in srgb, var(--highlight) 28%, transparent);
 }
+.key .layer-slot.changed {
+  background-color: color-mix(in srgb, var(--layer-tone) 55%, transparent);
+  box-shadow: inset 3px 0 0 var(--layer-tone);
+}
+.key .layer-slot.unchanged {
+  opacity: 0.25;
+}
+.key .layer-slot .change-pair {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  font-size: 0.7em;
+  line-height: 1.1;
+  text-align: center;
+}
+.key .layer-slot .change-pair > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.key .layer-slot .change-before {
+  color: var(--text-muted);
+}
 .key .layer-slot.when-held {
   text-decoration: line-through;
   text-decoration-thickness: 1px;

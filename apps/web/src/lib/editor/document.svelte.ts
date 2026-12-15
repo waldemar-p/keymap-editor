@@ -192,6 +192,8 @@ export function updateKeymap(this: EditorState, next: ParsedKeymap) {
   const stagedRgb = this._rgbLayerRecipeOnNextUpdate
   this._rgbLayerRecipeOnNextUpdate = null
   if (stagedRgb === true) next = { ...next, rgbLayerRecipe: true }
+  // Clean to dirty: a view left open while clean must not reopen.
+  if (!this.isDirty) this.changesView = false
   if (this.draftKeymap) {
     const prev = cloneParsedKeymap(this.draftKeymap)
     const stack = [...this.undoStack, prev]
@@ -221,6 +223,15 @@ export function updateCombos(this: EditorState, combos: ZmkCombo[]) {
   syncActiveComboId.call(this, combos)
 }
 
+export function toggleChangesView(this: EditorState) {
+  if (this.changesView) {
+    this.changesView = false
+    return
+  }
+  if (!this.tryExitComboMode()) return
+  this.changesView = true
+}
+
 export function toggleComboMode(this: EditorState) {
   if (this.comboMode) {
     if (!this.tryExitComboMode()) return
@@ -228,6 +239,7 @@ export function toggleComboMode(this: EditorState) {
   }
 
   this.comboMode = true
+  this.changesView = false
   this.comboNotice = null
   const combos = this.draftKeymap?.combos ?? []
   if (
@@ -305,6 +317,7 @@ export function undo(this: EditorState) {
   if (!this.draftKeymap || this.undoStack.length === 0) return
   const stack = this.undoStack
   const prev = stack[stack.length - 1]
+  if (!this.isDirty) this.changesView = false
   this.undoStack = stack.slice(0, -1)
   this.redoStack = [...this.redoStack, cloneParsedKeymap(this.draftKeymap)]
   this.draftKeymap = cloneParsedKeymap(prev)
@@ -317,6 +330,7 @@ export function redo(this: EditorState) {
   if (!this.draftKeymap || this.redoStack.length === 0) return
   const stack = this.redoStack
   const next = stack[stack.length - 1]
+  if (!this.isDirty) this.changesView = false
   this.redoStack = stack.slice(0, -1)
   this.undoStack = [...this.undoStack, cloneParsedKeymap(this.draftKeymap)]
   this.draftKeymap = cloneParsedKeymap(next)

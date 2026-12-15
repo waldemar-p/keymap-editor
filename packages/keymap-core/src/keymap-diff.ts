@@ -118,6 +118,27 @@ export function encodeHoldTapFingerprint(node: ZmkHoldTap): string {
   ].join('|')
 }
 
+/** Field names in `encodeHoldTapFingerprint` order. */
+const HOLD_TAP_FIELDS = [
+  'kind',
+  'node-name',
+  'tapping-term-ms',
+  'quick-tap-ms',
+  'require-prior-idle-ms',
+  'flavor',
+  'bindings',
+  'params'
+]
+
+/** Names the fields that differ between two hold-tap fingerprints. */
+function describeHoldTapChange(before: string, after: string): string {
+  const a = before.split('|')
+  const b = after.split('|')
+  return HOLD_TAP_FIELDS.flatMap((name, i) =>
+    a[i] === b[i] ? [] : [`${name} ${a[i] || '(unset)'} → ${b[i] || '(unset)'}`]
+  ).join(', ')
+}
+
 function holdTapMap(keymap: ParsedKeymap): Map<string, string> {
   const map = new Map<string, string>()
   for (const node of keymap.holdTaps ?? []) {
@@ -235,32 +256,69 @@ function countLabel(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`
 }
 
-/** One-line description of a single change for the draft list. */
+function addedRemovedOrChanged(
+  label: string,
+  change: { before: string; after: string }
+): string {
+  if (!change.before) return `${label} added: ${change.after}`
+  if (!change.after) return `${label} removed: ${change.before}`
+  return `${label}: ${change.before} → ${change.after}`
+}
+
+/** One-line description of a single change for the changes list. */
 export function formatKeymapChange(change: KeymapChange): string {
   switch (change.type) {
     case 'binding':
       return `L${change.layer} key ${change.index}: ${change.before || '(empty)'} → ${change.after || '(empty)'}`
     case 'layer_rename':
-      return `L${change.layer}: ${change.before} → ${change.after}`
+      return `Layer ${change.layer} renamed: ${change.before} → ${change.after}`
     case 'layer_add':
-      return `L${change.layer} added: ${change.name}`
+      return `Layer ${change.layer} added: ${change.name}`
     case 'layer_remove':
-      return `L${change.layer} removed: ${change.name}`
+      return `Layer ${change.layer} removed: ${change.name}`
     case 'combo':
-      if (!change.before) return `${change.id} added: ${change.after}`
-      if (!change.after) return `${change.id} removed: ${change.before}`
-      return `${change.id}: ${change.before} → ${change.after}`
+      return addedRemovedOrChanged(`Combo ${change.id}`, change)
     case 'conditional_layer':
-      if (!change.before) return `${change.id} added: ${change.after}`
-      if (!change.after) return `${change.id} removed: ${change.before}`
-      return `${change.id}: ${change.before} → ${change.after}`
+      return addedRemovedOrChanged(`Conditional layer ${change.id}`, change)
     case 'hold_tap':
-      if (!change.before) return `${change.id} added: ${change.after}`
-      if (!change.after) return `${change.id} removed: ${change.before}`
-      return `${change.id}: ${change.before} → ${change.after}`
+      if (!change.before || !change.after) {
+        return addedRemovedOrChanged(`Hold-tap ${change.id}`, change)
+      }
+      return `Hold-tap ${change.id}: ${describeHoldTapChange(change.before, change.after)}`
     case 'sensor':
-      return `L${change.layer} encoder ${change.index}: ${change.before || '(empty)'} → ${change.after || '(empty)'}`
+      return `Layer ${change.layer} encoder ${change.index}: ${change.before || '(empty)'} → ${change.after || '(empty)'}`
   }
+}
+
+export interface KeymapChangesView {
+  /** Binding changes keyed `${keyIndex}:${layer}`. */
+  bindings: Map<string, { before: string; after: string }>
+  /** Binding changes per layer. */
+  perLayer: Map<number, number>
+  /** Layers with at least one binding change, ascending. */
+  layers: number[]
+  /** Every non-binding change, in diff order. */
+  other: KeymapChange[]
+}
+
+/** Splits a diff into what the board paints and what the list shows. */
+export function keymapChangesView(changes: KeymapChange[]): KeymapChangesView {
+  const bindings = new Map<string, { before: string; after: string }>()
+  const perLayer = new Map<number, number>()
+  const other: KeymapChange[] = []
+  for (const change of changes) {
+    if (change.type !== 'binding') {
+      other.push(change)
+      continue
+    }
+    bindings.set(`${change.index}:${change.layer}`, {
+      before: change.before,
+      after: change.after
+    })
+    perLayer.set(change.layer, (perLayer.get(change.layer) ?? 0) + 1)
+  }
+  const layers = [...perLayer.keys()].sort((a, b) => a - b)
+  return { bindings, perLayer, layers, other }
 }
 
 /** Human status fragment, e.g. "3 bindings, 1 layer renamed". */

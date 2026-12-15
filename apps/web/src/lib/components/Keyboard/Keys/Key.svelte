@@ -109,13 +109,25 @@
     keyIndex: () => keyIndex,
     onUpdate: (nextKey, nextLayer, binding) => onUpdate(nextKey, nextLayer, binding)
   })
+  /** Read-only changes view: only layers with key changes, no Stack. */
+  const changesLayers = $derived(
+    editor.changesViewOn ? editor.changesSummary.layers : []
+  )
+  const changesOn = $derived(editor.changesViewOn)
   const composedRows = $derived.by(() => {
     void editor.hostLayoutRevision
-    return composeLayerRows(stackBindings, hostView, layerView)
+    const view =
+      changesLayers.length > 0
+        ? { shown: changesLayers, layer0Raw: layerView?.layer0Raw ?? false }
+        : layerView
+    const rows = composeLayerRows(stackBindings, hostView, view)
+    return changesLayers.length > 0
+      ? rows.filter(row => changesLayers.includes(row.layer))
+      : rows
   })
   const activeHostView = $derived(hostView ?? editor.hostLegend)
   /** Session face: every host language as its own row, firmware layers other than 0 hidden. */
-  const multilangOn = $derived(editor.multilangViewOn)
+  const multilangOn = $derived(editor.multilangViewOn && !changesOn)
   const multilangFace = $derived.by(() => {
     void editor.hostLayoutRevision
     if (!multilangOn || layerView?.layer0Raw) return null
@@ -165,7 +177,7 @@
     if (!(target instanceof HTMLElement)) return
     // A locked host-edit session owns the board: no foreign hover tooltips.
     if (isLegendDecodeLocked() && lockedLegendDecodeKeyIndex() !== keyIndex) return
-    if (inHostSession) return
+    if (inHostSession || changesOn) return
     const rect = target.getBoundingClientRect()
     if (!claimLegendDecode(keyIndex, layer, hideDecode)) return
     decode = { layer, rect }
@@ -223,6 +235,7 @@
 
   function handleRowClick(event: MouseEvent, fromLayer: number) {
     event.stopPropagation()
+    if (changesOn) return
     if (comboMode) {
       event.preventDefault()
       onComboToggle?.(keyIndex)
@@ -323,12 +336,16 @@
     return { moved, basic, conflict, title }
   }
 
+  function change(layer: number) {
+    return editor.changesSummary.bindings.get(`${keyIndex}:${layer}`)
+  }
+
   function isUnpublished(layer: number): boolean {
-    return editor.unpublishedBefore.has(`${keyIndex}:${layer}`)
+    return change(layer) !== undefined
   }
 
   function rowHint(layer: number, alignTitle: string, occupied: boolean): string | undefined {
-    const before = editor.unpublishedBefore.get(`${keyIndex}:${layer}`)
+    const before = change(layer)?.before
     const parts: string[] = []
     if (before !== undefined) parts.push(before ? `Was ${before}` : 'Was empty')
     if (alignTitle) parts.push(alignTitle)
@@ -408,29 +425,40 @@
       {@const hit = legendHoverHit(row.binding, legendHover)}
       {@const marks = slotAlign(row.binding)}
       {@const occupied = occupiedLayers.has(row.layer)}
+      {@const changed = changesOn ? change(row.layer) : undefined}
+      {@const changeText = changed
+        ? `${changed.before || '(empty)'} → ${changed.after || '(empty)'}`
+        : undefined}
       <button
         type="button"
         class="layer-slot"
         class:combo-peek={comboPeekLayer === row.layer}
-        class:unpublished={isUnpublished(row.layer)}
+        class:unpublished={!changesOn && isUnpublished(row.layer)}
+        class:changed={!!changed}
+        class:unchanged={changesOn && !changed}
         class:symbol-moved={marks.moved}
         class:symbol-basic={marks.basic}
         class:altgr-conflict={marks.conflict}
         class:when-held={occupied}
         data-layer={row.layer}
-        style={editor.layerTonesOn ? layerToneStyle(row.layer) : undefined}
-        aria-label={layerRowAriaLabel(row, occupied)}
+        style={editor.layerTonesOn || changesOn ? layerToneStyle(row.layer) : undefined}
+        aria-label={changeText ?? layerRowAriaLabel(row, occupied)}
         aria-describedby={
           decode?.layer === row.layer && !inHostSession ? decodeTooltipId : undefined
         }
-        title={rowHint(row.layer, marks.title, occupied)}
+        title={changeText ?? rowHint(row.layer, marks.title, occupied)}
         onclick={event => handleRowClick(event, row.layer)}
         onmouseenter={event => openDecode(row.layer, event.currentTarget)}
         onmouseleave={handleRowLeave}
         onfocus={event => openDecodeOnFocus(row.layer, event)}
         onblur={handleRowBlur}
       >
-        {#if row.blank}
+        {#if changed}
+          <span class="change-pair">
+            <s class="change-before">{changed.before || '(empty)'}</s>
+            <span class="change-after">{changed.after || '(empty)'}</span>
+          </span>
+        {:else if row.blank}
           <span class="layer-empty" aria-hidden="true">{blankRowMark(row.binding)}</span>
         {:else if row.legend}
           <KeyCap legend={row.legend} stacked {hit} conflict={marks.conflict} />
@@ -447,7 +475,7 @@
       card={decodeCard}
       anchor={decode.rect}
       tooltipId={decodeTooltipId ?? ''}
-      previous={editor.unpublishedBefore.get(`${keyIndex}:${decode.layer}`)}
+      previous={change(decode.layer)?.before}
       hostSession={inHostSession}
       onArmCell={armHostCell}
       onEndSession={endHostEditSession}

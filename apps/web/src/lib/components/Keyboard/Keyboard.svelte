@@ -340,7 +340,7 @@
             onUpdate={handleUpdateBinding}
             onComboToggle={index => editor.toggleComboPosition(index)}
           />
-          {#if !comboMode && boardCombos.length > 0 && !dictionaryOpen}
+          {#if !comboMode && !editor.changesViewOn && boardCombos.length > 0 && !dictionaryOpen}
             <ComboArcsOverlay
               {layout}
               combos={boardCombos}
@@ -363,7 +363,7 @@
         </div>
       </div>
     </div>
-    {#if offerDictionary}
+    {#if offerDictionary && !editor.changesViewOn}
       <div class="dictionary-slot" class:open={dictionaryOpen}>
         <ComboDictionary
           {layout}
