@@ -262,4 +262,14 @@ describe('adversarial DTS scans', () => {
     const source = 'compatible = "zmk,behavior-hold-tap";\n'.repeat(20_000)
     expect(parseDtsHoldTaps(source)).toEqual([])
   })
+
+  it('tokenizes one binding of 500k words in linear time', () => {
+    // Takes about 0.1 s; character-by-character re-reads of the growing token took minutes.
+    const text = '&kp ' + Array(500_000).fill('a').join(' ')
+    const started = performance.now()
+    const binds = tokenizeBindings(text)
+    expect(performance.now() - started).toBeLessThan(5000)
+    expect(binds).toHaveLength(1)
+    expect(binds[0]!.length).toBe(1_000_003)
+  })
 })

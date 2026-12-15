@@ -22,7 +22,6 @@ import {
   findNamedBlock,
   findNamedBlocks,
   hasPreprocessorConditional,
-  escapeRegExp,
   iterateChildNodes,
   maskDts,
   scanDts,
@@ -35,26 +34,30 @@ import { KeymapValidationError } from './errors.js'
 import type { ZmkConditionalLayer, ZmkHoldTap } from './types.js'
 
 const DEFINE_RE = /^#define[ \t]+(\w+)(?:[ \t]+(.+))?$/gm
+/** Max nesting of macros expanding inside macros. */
 const MAX_MACRO_EXPAND_DEPTH = 32
+/** Max characters one parse may append while expanding macros. */
+const MAX_MACRO_EXPANSION_CHARS = 1_000_000
 
-/** Compiled `#define` table: patterns built once per parse/save. */
-export interface CompiledMacros {
-  macros: Record<string, string>
-  /** Longest keys first; each `re` is `\bkey\b` with the `g` flag. */
-  entries: { key: string; re: RegExp; value: string; multiBinding: boolean }[]
+interface MacroEntry {
+  value: string
+  multiBinding: boolean
 }
 
-/** Compile whole-word replace patterns once for a `#define` map. */
+/** Compiled `#define` table, built once per parse/save. */
+export interface CompiledMacros {
+  /** By name; a Map so prototype keys are not macros. */
+  byKey: Map<string, MacroEntry>
+}
+
 export function compileMacros(macros: Record<string, string>): CompiledMacros {
-  const keys = Object.keys(macros).sort((a, b) => b.length - a.length)
   return {
-    macros: { ...macros },
-    entries: keys.map(key => ({
-      key,
-      re: new RegExp(`\\b${escapeRegExp(key)}\\b`, 'g'),
-      value: macros[key]!,
-      multiBinding: tokenizeBindings(macros[key]!).length > 1
-    }))
+    byKey: new Map(
+      Object.entries(macros).map(([key, value]) => [
+        key,
+        { value, multiBinding: tokenizeBindings(value).length > 1 }
+      ])
+    )
   }
 }
 
@@ -154,30 +157,56 @@ export function layerNameFromNodeId(id: string): string {
   return id === 'default_layer' ? 'default' : id
 }
 
+/**
+ * Expands object-like macros as cpp does: a macro is not re-expanded inside its own expansion.
+ * On a depth or size limit the input is returned unexpanded.
+ */
 function expandMacros(
   text: string,
   compiled: CompiledMacros,
-  warnings: string[]
+  warnings: string[],
+  budget: { remaining: number }
 ): string {
-  let out = text
-  for (let depth = 0; depth < MAX_MACRO_EXPAND_DEPTH; depth++) {
-    let changed = false
-    for (const { re, value, multiBinding } of compiled.entries) {
-      if (multiBinding) {
-        re.lastIndex = 0
-        if (re.test(out)) addWarning(warnings, 'macros_multi_binding')
-        continue
-      }
-      re.lastIndex = 0
-      const next = out.replace(re, () => value)
-      if (next !== out) {
-        out = next
-        changed = true
-      }
-    }
-    if (!changed) break
+  const out = expandWords(text, compiled, warnings, budget, new Set())
+  if (out !== null) return out
+  addWarning(warnings, 'macros_expansion_limit')
+  return text
+}
+
+/** `null` when a limit is hit. `active` holds the macros being expanded. */
+function expandWords(
+  text: string,
+  compiled: CompiledMacros,
+  warnings: string[],
+  budget: { remaining: number },
+  active: Set<string>
+): string | null {
+  if (active.size > MAX_MACRO_EXPAND_DEPTH) return null
+  let out = ''
+  let last = 0
+  const literal = (chunk: string): boolean => {
+    budget.remaining -= chunk.length
+    out += chunk
+    return budget.remaining >= 0
   }
-  return out
+  for (const m of text.matchAll(/\w+/g)) {
+    if (!literal(text.slice(last, m.index))) return null
+    last = m.index + m[0].length
+    const entry = compiled.byKey.get(m[0])
+    if (!entry || active.has(m[0]) || entry.multiBinding) {
+      if (entry?.multiBinding) addWarning(warnings, 'macros_multi_binding')
+      if (!literal(m[0])) return null
+      continue
+    }
+    budget.remaining -= m[0].length
+    if (budget.remaining < 0) return null
+    active.add(m[0])
+    const expanded = expandWords(entry.value, compiled, warnings, budget, active)
+    active.delete(m[0])
+    if (expanded === null) return null
+    out += expanded
+  }
+  return literal(text.slice(last)) ? out : null
 }
 
 /** True if any #define name appears as a whole word in `text`. */
@@ -186,9 +215,8 @@ export function macrosAppearInText(
   macros: Record<string, string> | CompiledMacros
 ): boolean {
   const compiled = isCompiledMacros(macros) ? macros : compileMacros(macros)
-  for (const { re } of compiled.entries) {
-    re.lastIndex = 0
-    if (re.test(text)) return true
+  for (const m of text.matchAll(/\w+/g)) {
+    if (compiled.byKey.has(m[0])) return true
   }
   return false
 }
@@ -196,7 +224,7 @@ export function macrosAppearInText(
 function isCompiledMacros(
   value: Record<string, string> | CompiledMacros
 ): value is CompiledMacros {
-  return Array.isArray((value as CompiledMacros).entries)
+  return (value as CompiledMacros).byKey instanceof Map
 }
 
 /**
@@ -307,6 +335,7 @@ export function parseDtsKeymap(
   meta: { keyboard?: string; keymap?: string; layout?: string } = {}
 ): DtsKeymapJson {
   const compiled = compileMacros(parseDefines(source))
+  const budget = { remaining: MAX_MACRO_EXPANSION_CHARS }
   const layers: string[][] = []
   const layer_names: string[] = []
   const warnings: string[] = []
@@ -333,11 +362,10 @@ export function parseDtsKeymap(
 
   for (const node of layerNodes) {
     const rawBlock = masked.slice(node.bindingsInterior.start, node.bindingsInterior.end)
-    if (macrosAppearInText(rawBlock, compiled)) {
-      anyMacroExpanded = true
-    }
+    const layerUsesMacro = macrosAppearInText(rawBlock, compiled)
+    if (layerUsesMacro) anyMacroExpanded = true
     const { binds, hasUnparsedFragment } = tokenizeBindingsDetailed(
-      expandMacros(rawBlock, compiled, warnings)
+      layerUsesMacro ? expandMacros(rawBlock, compiled, warnings, budget) : rawBlock
     )
     if (hasUnparsedFragment) anyUnparsedFragment = true
     layers.push(binds)
@@ -353,9 +381,10 @@ export function parseDtsKeymap(
       continue
     }
     anySensor = true
-    if (macrosAppearInText(sensorRaw, compiled)) anyMacroExpanded = true
+    const sensorUsesMacro = macrosAppearInText(sensorRaw, compiled)
+    if (sensorUsesMacro) anyMacroExpanded = true
     const sensorTok = tokenizeBindingsDetailed(
-      expandMacros(sensorRaw, compiled, warnings)
+      sensorUsesMacro ? expandMacros(sensorRaw, compiled, warnings, budget) : sensorRaw
     )
     if (sensorTok.hasUnparsedFragment) anyUnparsedFragment = true
     sensorRows.push(sensorTok.binds)
@@ -371,7 +400,7 @@ export function parseDtsKeymap(
   for (const c of combosParsed.combos) {
     if (macrosAppearInText(c.binding, compiled)) {
       anyMacroExpanded = true
-      combos.push({ ...c, binding: expandMacros(c.binding, compiled, warnings) })
+      combos.push({ ...c, binding: expandMacros(c.binding, compiled, warnings, budget) })
     } else {
       combos.push(c)
     }

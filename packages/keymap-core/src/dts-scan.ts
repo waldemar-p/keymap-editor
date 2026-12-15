@@ -505,11 +505,19 @@ export function tokenizeBindingsDetailed(block: string): TokenizeBindingsResult 
   const binds: string[] = []
   let hasUnparsedFragment = false
   let current = ''
+  // Last character of `current`; indexing a string built by `+=` flattens it, which makes long tokens quadratic.
+  let last = ''
   let depth = 0
+
+  const append = (ch: string) => {
+    current += ch
+    last = ch
+  }
 
   const flush = () => {
     const s = current.trim()
     current = ''
+    last = ''
     if (!s) return
     if (s.startsWith('&')) binds.push(s)
     else hasUnparsedFragment = true
@@ -519,24 +527,24 @@ export function tokenizeBindingsDetailed(block: string): TokenizeBindingsResult 
     const ch = masked[i]!
     if (ch === '(') {
       depth++
-      current += ch
+      append(ch)
       continue
     }
     if (ch === ')') {
       if (depth > 0) depth--
-      current += ch
+      append(ch)
       continue
     }
     if (ch === '&' && depth === 0) {
       flush()
-      current = '&'
+      append('&')
       continue
     }
     if (isDtsWhitespace(ch)) {
-      if (current.length > 0 && current[current.length - 1] !== ' ') current += ' '
+      if (last !== '' && last !== ' ') append(' ')
       continue
     }
-    current += ch
+    append(ch)
   }
   flush()
   return { binds, hasUnparsedFragment }

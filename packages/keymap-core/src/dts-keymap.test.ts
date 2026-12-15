@@ -5,6 +5,7 @@ import {
 } from '../src/keymap.js'
 import {
   compileMacros,
+  macrosAppearInText,
   parseDefines,
   parseDtsKeymap,
   tokenizeBindings
@@ -268,6 +269,133 @@ UP
     expect(km.warnings).toContain('macros_expanded')
   })
 
+  const macroSrc = (defines: string, bindings: string) => `${defines}
+/ {
+  keymap {
+    compatible = "zmk,keymap";
+    layer_0 {
+      bindings = <${bindings}>;
+    };
+  };
+};
+`
+  const doublingDefines = (n: number) =>
+    ['#define L0 x x', ...Array.from({ length: n }, (_, i) => `#define L${i + 1} L${i} L${i}`)].join('\n')
+
+  it('expands a self-referencing #define once', () => {
+    const km = parseDtsKeymap(macroSrc('#define X X X', '&kp X'))
+    expect(km.layers[0]).toEqual(['&kp X X'])
+    expect(km.warnings).toContain('macros_expanded')
+    expect(km.warnings).not.toContain('macros_expansion_limit')
+  })
+
+  it('does not nest a #define whose value names itself', () => {
+    const km = parseDtsKeymap(macroSrc('#define A &kp A', '&kp A'))
+    expect(km.layers[0]).toEqual(['&kp', '&kp A'])
+    expect(km.warnings).not.toContain('macros_expansion_limit')
+  })
+
+  it('stops an indirect #define cycle at the name being expanded', () => {
+    const km = parseDtsKeymap(macroSrc('#define A B\n#define B A C', '&kp A'))
+    expect(km.layers[0]).toEqual(['&kp A C'])
+    expect(km.warnings).not.toContain('macros_expansion_limit')
+  })
+
+  it('caps exponential macro growth with a warning', () => {
+    const km = parseDtsKeymap(macroSrc(doublingDefines(30), '&kp L30'))
+    expect(km.layers[0]).toEqual(['&kp L30'])
+    expect(km.warnings).toContain('macros_expansion_limit')
+    expect(km.warnings).toContain('macros_expanded')
+  })
+
+  it('charges each macro expansion, so a deep single-word chain hits the cap', () => {
+    // About 55 charged per reference, 1.65M in all, at a nesting depth of 22.
+    const chain = ['#define C0 x', ...Array.from({ length: 20 }, (_, i) => `#define C${i + 1} C${i}`)]
+    const refs = Array(30_000).fill('C20').join(' ')
+    const km = parseDtsKeymap(macroSrc(`${chain.join('\n')}\n#define D ${refs}`, '&kp D'))
+    expect(km.layers[0]).toEqual(['&kp D'])
+    expect(km.warnings).toContain('macros_expansion_limit')
+  })
+
+  it('stops a chain of distinct #defines deeper than the nesting limit', () => {
+    const chain = Array.from({ length: 39 }, (_, i) => `#define D${i} D${i + 1}`)
+    const km = parseDtsKeymap(macroSrc(`${chain.join('\n')}\n#define D39 x`, '&kp D0'))
+    expect(km.layers[0]).toEqual(['&kp D0'])
+    expect(km.warnings).toContain('macros_expansion_limit')
+  })
+
+  it('shares the expansion budget across layers of one parse', () => {
+    // Each layer costs about 525k (output chars plus macro name lengths).
+    const src = `${doublingDefines(16)}
+/ {
+  keymap {
+    compatible = "zmk,keymap";
+    layer_0 {
+      bindings = <&kp L16>;
+    };
+    layer_1 {
+      bindings = <&kp L16>;
+    };
+  };
+};
+`
+    const km = parseDtsKeymap(src)
+    expect(km.layers[0]![0]!.length).toBeGreaterThan(250_000)
+    expect(km.layers[1]).toEqual(['&kp L16'])
+    expect(km.warnings).toContain('macros_expansion_limit')
+  })
+
+  it('does not charge macro-free layers to the expansion budget', () => {
+    const keys = 200_000
+    const km = parseDtsKeymap(`#define UNUSED x
+/ {
+  keymap {
+    compatible = "zmk,keymap";
+    layer_0 {
+      bindings = <${Array(keys).fill('&kp A').join(' ')}>;
+    };
+  };
+};
+`)
+    expect(km.layers[0]).toHaveLength(keys)
+    expect(km.warnings).not.toContain('macros_expansion_limit')
+  })
+
+  it('charges combo bindings to the budget the layers already used', () => {
+    const src = `${doublingDefines(16)}
+/ {
+  combos {
+    compatible = "zmk,combos";
+    combo_big {
+      bindings = <&kp L16>;
+      key-positions = <0 1>;
+    };
+  };
+  keymap {
+    compatible = "zmk,keymap";
+    layer_0 {
+      bindings = <&kp L16>;
+    };
+  };
+};
+`
+    const km = parseDtsKeymap(src)
+    expect(km.layers[0]![0]!.length).toBeGreaterThan(250_000)
+    expect(km.combos?.[0]?.binding).toBe('&kp L16')
+    expect(km.warnings).toContain('macros_expansion_limit')
+  })
+
+  it('keeps a multi-binding #define reached through another #define literal', () => {
+    const km = parseDtsKeymap(macroSrc('#define KEYS &kp A &kp B\n#define ALIAS KEYS', 'ALIAS'))
+    expect(km.layers[0]).toEqual([])
+    expect(km.warnings).toContain('macros_multi_binding')
+  })
+
+  it('does not treat Object.prototype keys as macros', () => {
+    const km = parseDtsKeymap(macroSrc('#define VU C_VOL_UP', '&kp constructor &kp VU'))
+    expect(km.layers[0]).toEqual(['&kp constructor', '&kp C_VOL_UP'])
+  })
+
   it('does not expand a #define whose value is several & bindings', () => {
     const src = `#define KEYS &kp A &kp B
 / {
@@ -491,8 +619,16 @@ describe('compileMacros', () => {
     const macros = { FOO: '&kp A' }
     const compiled = compileMacros(macros)
     macros.FOO = '&kp B'
-    compiled.macros.BAR = '&kp C'
-    expect(compiled.macros.FOO).toBe('&kp A')
-    expect(Object.prototype.hasOwnProperty.call(macros, 'BAR')).toBe(false)
+    expect(compiled.byKey.get('FOO')?.value).toBe('&kp A')
+  })
+
+  it('finds a #define name among 20k defines and words without a regex per define', () => {
+    const defines = Object.fromEntries(Array.from({ length: 20_000 }, (_, i) => [`M${i}`, '&kp A']))
+    const compiled = compileMacros(defines)
+    const text = Array(20_000).fill('&kp Z').join(' ')
+    const started = performance.now()
+    expect(macrosAppearInText(text, compiled)).toBe(false)
+    expect(macrosAppearInText(`${text} M19999`, compiled)).toBe(true)
+    expect(performance.now() - started).toBeLessThan(1000)
   })
 })

@@ -19,6 +19,8 @@ export const INFO_JSON_LAYOUT_TOOL_LINK: KeymapWarningLink = {
 export const KEYMAP_SAVE_WARNING_MESSAGES: Record<string, string> = {
   macros_expanded:
     'Macros were expanded to raw keycodes (for example VU → C_VOL_UP). #define lines in the keymap may now be unused.',
+  macros_expansion_limit:
+    'A #define in the keymap expands too deeply or too long, so bindings that use it stay as written.',
   generated_default_template:
     'No existing keymap or template was used — output uses the default ZMK template. Paste a .keymap on Load (or under Export source) next time to keep includes and behavior blocks.',
   clipboard_json_no_export_source:
