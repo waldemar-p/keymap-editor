@@ -66,6 +66,15 @@ docker compose -f compose.local.yml run --rm dev pnpm test
 
 Both services run as uid 1000, so files they write into the mounts belong to uid 1000 on the host. Rebuild with `--build` after the lockfile changes.
 
+The `firmware` service builds the zmk-config locally with ZMK's build image (`zmkfirmware/zmk-build-arm:stable`), the same way ZMK's GitHub workflow does: every target of `build.yaml` (board, shield, snippet, cmake-args, artifact-name) becomes `<artifact>.uf2` in `FIRMWARE_DIR` (default `./firmware`), owned by the zmk-config's owner. The first run downloads ZMK, Zephyr and their modules (1–2 GB) into the `zmk-west` volume; later runs only rebuild, and fetch again only when `config/west.yml` changes. Arguments limit the build to targets whose artifact name contains one of them:
+
+```bash
+ZMK_CONFIG_DIR=/path/to/your/zmk-config docker compose -f compose.local.yml run --rm firmware
+ZMK_CONFIG_DIR=/path/to/your/zmk-config docker compose -f compose.local.yml run --rm firmware sofle_left
+```
+
+To flash a nice!nano, double-tap its reset button and copy the half's `.uf2` onto the drive that appears. `docker volume rm keymap-editor_zmk-west` frees the workspace.
+
 ## Using the editor
 
 On first visit **Demo · Corne** loads with a short spotlight coach tour (replay anytime with **Tour**). Pick another layout card from the Demo catalog (splits, unibody ortholinears, chord boards, and more). Demo edits stay in the browser; there is no Write files path until you switch to Local or GitHub. Source **Clipboard** also stays in the browser: paste a `.keymap` (and optionally `info.json`); without layout the board is a flat rectangle from the binding count; **Copy .keymap** splices into the pasted source (or the default template) and shows the result for paste into your firmware repo. With Source **Local** (both `ENABLE_LOCAL` flags on), the sibling `zmk-config` keyboard loads automatically. Click a key to open the editor: pick a behaviour, then a value. Enter applies a complete binding; Esc cancels.

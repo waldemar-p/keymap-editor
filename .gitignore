@@ -34,6 +34,8 @@ deploy/.env
 # Local firmware checkouts (not this repo)
 zmk-config
 qmk_firmware
+# Local firmware builds (compose.local.yml, service `firmware`)
+firmware/
 
 # Stray output dir
 app/
