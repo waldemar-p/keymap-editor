@@ -48,6 +48,24 @@ Both must be true; the API gates the routes, and the SPA hides Local unless the 
 
 Set `PORT` if the API port must change. Set `HOST` to override the bind address (default `127.0.0.1` locally, `0.0.0.0` when `NODE_ENV=production`). Set `APP_BASE_URL` to the browser-facing app origin (`http://127.0.0.1:5173` in this repo’s default). `ENABLE_DEV_SERVER=true` skips the “web dist not found” warning when the API does not serve `apps/web/dist` (normal for `pnpm dev`, where Vite hosts the SPA).
 
+## Docker (no Node on the host)
+
+`compose.local.yml` builds `docker/local.Dockerfile` (Node 22, pnpm inside the image) and needs only Docker on the host. The `app` service serves the built editor with the **Local** and **Clipboard** sources and without GitHub; it reads and writes the zmk-config folder given in `ZMK_CONFIG_DIR` (default `./zmk-config`, which may be a symlink) and refuses to start when that folder does not exist.
+
+```bash
+ZMK_CONFIG_DIR=/path/to/your/zmk-config docker compose -f compose.local.yml up --build -d
+```
+
+Open `http://127.0.0.1:8080` (not `localhost`: the local adapter checks Host and Origin against that address). The port is published on loopback only. Review `git diff` in your zmk-config after **Write files**, then commit there. After pulling changes or editing this repo, run the same `up --build -d` again; `restart` would keep the old image. Stop it with `docker compose -f compose.local.yml down`.
+
+The `dev` service runs pnpm commands against the mounted repo with `node_modules` kept inside the container:
+
+```bash
+docker compose -f compose.local.yml run --rm dev pnpm test
+```
+
+Both services run as uid 1000, so files they write into the mounts belong to uid 1000 on the host. Rebuild with `--build` after the lockfile changes.
+
 ## Using the editor
 
 On first visit **Demo · Corne** loads with a short spotlight coach tour (replay anytime with **Tour**). Pick another layout card from the Demo catalog (splits, unibody ortholinears, chord boards, and more). Demo edits stay in the browser; there is no Write files path until you switch to Local or GitHub. Source **Clipboard** also stays in the browser: paste a `.keymap` (and optionally `info.json`); without layout the board is a flat rectangle from the binding count; **Copy .keymap** splices into the pasted source (or the default template) and shows the result for paste into your firmware repo. With Source **Local** (both `ENABLE_LOCAL` flags on), the sibling `zmk-config` keyboard loads automatically. Click a key to open the editor: pick a behaviour, then a value. Enter applies a complete binding; Esc cancels.

@@ -10,7 +10,7 @@ Short context for coding agents working in this repository.
 | `apps/api` | Thin Hono API (GitHub + optional dev-local I/O) |
 | `packages/keymap-core` | Pure TypeScript: ZMK parse/generate (incl. combos, conditional layers, hold-taps, and encoder sensor-bindings), DTS import, host-layout registry, compose, ZMK-mode legends, host snapshot / `.klc` export |
 
-Use **pnpm** workspaces. Dev: `pnpm dev` (API `127.0.0.1:8080`, Vite `127.0.0.1:5173`). Tests: `pnpm test` (Vitest). Browser smoke: `pnpm test:e2e` (Playwright, not part of `pnpm test`). Details: [running-locally.md](running-locally.md).
+Use **pnpm** workspaces. Dev: `pnpm dev` (API `127.0.0.1:8080`, Vite `127.0.0.1:5173`). Tests: `pnpm test` (Vitest). Browser smoke: `pnpm test:e2e` (Playwright, not part of `pnpm test`). Without Node on the host, run pnpm commands as `docker compose -f compose.local.yml run --rm dev pnpm …`. Details: [running-locally.md](running-locally.md).
 
 ## Architecture invariants
 

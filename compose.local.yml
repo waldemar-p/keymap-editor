@@ -1,0 +1,30 @@
+# Editor and test runner without Node on the host; see running-locally.md, "Docker".
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/local.Dockerfile
+      target: app
+    ports:
+      - '127.0.0.1:8080:8080'
+    volumes:
+      - type: bind
+        source: ${ZMK_CONFIG_DIR:-./zmk-config}
+        target: /zmk-config
+        bind:
+          create_host_path: false
+
+  dev:
+    profiles: [dev]
+    build:
+      context: .
+      dockerfile: docker/local.Dockerfile
+      target: dev
+    volumes:
+      - .:/app
+      # Fresh per `run --rm`, filled from the image, so the host keeps no node_modules.
+      - /app/node_modules
+      - /app/apps/api/node_modules
+      - /app/apps/web/node_modules
+      - /app/packages/keymap-core/node_modules
