@@ -43,8 +43,16 @@ function keyCode(keymap: ParsedKeymap | null | undefined): string {
 describe('publishKeymap', () => {
   beforeEach(async () => {
     editor.resetForTests()
-    const identity = buildDraftIdentity({ source: 'local', keyboard: 'lark' })
-    if (identity) await deleteStoredDraft(identity)
+    // A keyboard switch flushes the pending draft, so earlier tests leave these behind.
+    const identities = [
+      buildDraftIdentity({ source: 'local', keyboard: 'lark' }),
+      buildDraftIdentity({ source: 'local', keyboard: 'other' }),
+      buildDraftIdentity({ source: 'github', repo: 'owner/repo', branch: 'main', keyboard: 'lark' }),
+      buildDraftIdentity({ source: 'github', repo: 'owner/repo', branch: 'dev', keyboard: 'lark' })
+    ]
+    for (const identity of identities) {
+      if (identity) await deleteStoredDraft(identity)
+    }
   })
 
   afterEach(() => {

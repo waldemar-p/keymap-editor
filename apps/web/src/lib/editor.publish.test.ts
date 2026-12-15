@@ -9,6 +9,7 @@ import {
   saveStoredDraft
 } from './draft-storage'
 import { editor } from './editor.svelte.js'
+import { DRAFT_SAVE_FAILED } from './editor/persist-draft'
 import {
   hostAssembliesSettingId,
   hostLegendSettingId,
@@ -793,8 +794,10 @@ describe('editor publish / draft persistence', () => {
     })
     editor.updateKeymap(km('Z'))
 
+    // The switch first flushes the pending write; only the migration that follows fails.
     const save = vi
       .spyOn(draftStorage, 'saveStoredDraft')
+      .mockResolvedValueOnce(undefined)
       .mockRejectedValueOnce(new Error('quota'))
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
@@ -806,6 +809,7 @@ describe('editor publish / draft persistence', () => {
       preserveSession: true
     })
 
+    expect(save).toHaveBeenCalledTimes(2)
     expect(editor.githubMeta).toEqual({ repository: 'acme/lark', branch: 'feature/x' })
     expect(editor.saveNotice?.kind).toBe('error')
     expect(editor.saveNotice?.messages).toEqual([
@@ -843,9 +847,73 @@ describe('editor publish / draft persistence', () => {
     expect(editor.canUndo).toBe(false)
     expect(vi.getTimerCount()).toBe(0)
 
+    // The pending write is flushed once on the switch, never again by the timer.
     await vi.advanceTimersByTimeAsync(1000)
-    expect(save).not.toHaveBeenCalled()
+    expect(save).toHaveBeenCalledTimes(1)
 
     save.mockRestore()
+  })
+
+  const larkId = () => buildDraftIdentity({ source: 'local', keyboard: 'lark' })!
+  const storedValue = async () =>
+    (await loadStoredDraft(larkId()))?.draftKeymap.layers[0][0].params[0].value
+
+  async function editWithinDebounce() {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    await editor.selectKeyboard({
+      source: 'local',
+      layout: [{ x: 0, y: 0, row: 0, col: 0 }],
+      keymap: km('A')
+    })
+    editor.updateKeymap(km('M'))
+    await vi.advanceTimersByTimeAsync(100)
+  }
+
+  it('flushes a pending draft when switching keyboard within the debounce', async () => {
+    await editWithinDebounce()
+    await editor.selectKeyboard({
+      source: 'local',
+      layout: [{ x: 0, y: 0, row: 0, col: 0 }],
+      keymap: km('B', 'other')
+    })
+
+    await vi.waitFor(async () => expect(await storedValue()).toBe('M'))
+    expect(editor.draftKeymap!.keyboard).toBe('other')
+
+    await deleteStoredDraft(buildDraftIdentity({ source: 'local', keyboard: 'other' })!)
+  })
+
+  it('flushes a pending draft on logout', async () => {
+    await editWithinDebounce()
+    editor.clearLoadedKeymap()
+
+    expect(editor.draftKeymap).toBeNull()
+    await vi.waitFor(async () => expect(await storedValue()).toBe('M'))
+  })
+
+  it('adds a failed flush to the notice already shown instead of replacing it', async () => {
+    await editWithinDebounce()
+    const save = vi.spyOn(draftStorage, 'saveStoredDraft').mockRejectedValue(new Error('quota'))
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    editor.saveNotice = { kind: 'warning', messages: ['Layout inferred'] }
+
+    await editor.flushPendingPersist()
+    await editor.flushPendingPersist()
+
+    expect(editor.saveNotice).toEqual({
+      kind: 'error',
+      messages: ['Layout inferred', DRAFT_SAVE_FAILED],
+      links: undefined
+    })
+    save.mockRestore()
+    warn.mockRestore()
+  })
+
+  it('resetForTests drops a pending draft without writing', async () => {
+    await editWithinDebounce()
+    editor.resetForTests()
+    await vi.advanceTimersByTimeAsync(500)
+
+    expect(await loadStoredDraft(larkId())).toBeNull()
   })
 })

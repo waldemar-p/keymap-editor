@@ -274,6 +274,7 @@ export class EditorState {
 
   /** Drop the loaded keymap after GitHub logout. Host layouts stay in the browser. */
   clearLoadedKeymap() {
+    this._flushPersistIfPending()
     this.reset()
   }
 

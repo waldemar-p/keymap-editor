@@ -16,6 +16,9 @@ import { adoptHoldTaps, adoptSensorBindings, cloneParsedKeymap } from './keymap-
 import { PERSIST_DEBOUNCE_MS } from './types'
 import type { EditorState } from './state.svelte'
 
+export const DRAFT_SAVE_FAILED =
+  'Could not save your draft locally. Changes may be lost if you close this tab.'
+
 const MISMATCHED_DRAFT_NOTICE =
   'The unpublished draft in this browser does not match the current keyboard layout. It was not restored.'
 
@@ -81,6 +84,11 @@ export function flushPendingPersist(this: EditorState) {
   return this._flushPersist(token)
 }
 
+/** Write now if a debounced write is pending (keyboard switch, logout). */
+export function _flushPersistIfPending(this: EditorState) {
+  if (this._persistTimer != null) void this.flushPendingPersist()
+}
+
 export async function _flushPersist(this: EditorState, token: number) {
   if (token !== this._persistGeneration) return
   const identity = this.currentDraftIdentity()
@@ -96,11 +104,13 @@ export async function _flushPersist(this: EditorState, token: number) {
     if (import.meta.env.DEV) {
       console.warn('Failed to persist draft to IndexedDB', err)
     }
+    // A flush can fail after a keyboard switch, so keep the new keyboard's notices.
+    const prev = this.saveNotice
+    if (prev?.messages.includes(DRAFT_SAVE_FAILED)) return
     this.saveNotice = {
       kind: 'error',
-      messages: [
-        'Could not save your draft locally. Changes may be lost if you close this tab.'
-      ]
+      messages: [...(prev?.messages ?? []), DRAFT_SAVE_FAILED],
+      links: prev?.links
     }
   }
 }

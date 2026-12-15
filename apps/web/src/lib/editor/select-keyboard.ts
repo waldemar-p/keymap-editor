@@ -20,12 +20,13 @@ import { formatKeymapSaveWarningNotices } from '../keymap-save-warnings.js'
 import { adoptHoldTaps, adoptSensorBindings, cloneLayout, cloneParsedKeymap } from './keymap-clone'
 import type { EditorState } from './state.svelte'
 import type { GithubKeyboardSelection, KeyboardSelection } from './types'
+import { DRAFT_SAVE_FAILED } from './persist-draft'
 
 export async function selectKeyboard(this: EditorState, event: KeyboardSelection) {
   const selectToken = ++this._selectGeneration
   this._publishGeneration += 1
   this._persistGeneration += 1
-  this._cancelPersistTimer()
+  this._flushPersistIfPending()
   this.endHostEditSession()
   this.legendHover = null
 
@@ -206,12 +207,7 @@ export async function _migrateSessionIdentity(this: EditorState,
     if (import.meta.env.DEV) {
       console.warn('Failed to migrate draft in IndexedDB', err)
     }
-    this.saveNotice = {
-      kind: 'error',
-      messages: [
-        'Could not save your draft locally. Changes may be lost if you close this tab.'
-      ]
-    }
+    this.saveNotice = { kind: 'error', messages: [DRAFT_SAVE_FAILED] }
   }
 
   try {
@@ -224,12 +220,7 @@ export async function _migrateSessionIdentity(this: EditorState,
     if (import.meta.env.DEV) {
       console.warn('Failed to migrate host settings in IndexedDB', err)
     }
-    this.saveNotice = {
-      kind: 'error',
-      messages: [
-        'Could not save your draft locally. Changes may be lost if you close this tab.'
-      ]
-    }
+    this.saveNotice = { kind: 'error', messages: [DRAFT_SAVE_FAILED] }
   }
 }
 

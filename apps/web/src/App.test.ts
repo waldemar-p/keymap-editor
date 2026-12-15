@@ -331,7 +331,11 @@ describe('App chrome', () => {
       'old-sha'
     )
 
+    // The reload flushes the pending edit, so it offers that draft back.
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
     await loadKeyboard(githubSelection('A', 'lark', 'new-sha'))
+    expect(confirm).toHaveBeenCalledTimes(1)
+    confirm.mockRestore()
     expect(editor.githubMeta?.headSha).toBe('new-sha')
     editor.updateKeymap(km('M'))
     flushSync()
