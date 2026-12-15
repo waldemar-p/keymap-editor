@@ -79,3 +79,10 @@ Depends on: S-42
 Stack in `HostLegendView.svelte` stays disabled until 3 host languages exist. Hide it below 3 and update the "Stack stays pale" line in `docs/TARGET_SYSTEM.md`.
 - [ ] With 2 languages Stack is not shown; with 3 it shows and works
 Depends on: S-42
+
+### S-51 Show whether the firmware build matches the saved files
+The build server (`docker/zmk-build.py`) keeps only the last build's state and files, in memory. At build start it hashes the files the build reads (`config/`, `build.yaml`, `boards/` in the zmk-config) and saves the hash with the result in the output folder, so a restart keeps it. `GET /status` hashes again and reports whether the files on disk still match the last successful build; `LocalFirmwareBuild.svelte` shows "Up to date with saved files" or "Saved files changed since this build" next to the built files.
+- [ ] After a successful build and no file change, the UI says up to date
+- [ ] After Write files changes a keymap, the UI says the saved files changed
+- [ ] After restarting the build server, the last build and its match state are still shown
+Depends on: S-43
