@@ -248,3 +248,100 @@ describe('keyboards routes when ENABLE_LOCAL is true', () => {
     expect(save).not.toHaveBeenCalled()
   })
 })
+
+describe('firmware build routes', () => {
+  const RUNNER = 'http://firmware-runner:8000'
+  let previousRunnerUrl: string
+  let runnerFetch: ReturnType<typeof vi.fn>
+
+  function runnerReplies(status: number, body: unknown) {
+    runnerFetch.mockResolvedValue(
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { 'Content-Type': 'application/json' }
+      })
+    )
+  }
+
+  beforeEach(() => {
+    previousRunnerUrl = config.FIRMWARE_RUNNER_URL
+    config.ENABLE_LOCAL = true
+    config.FIRMWARE_RUNNER_URL = RUNNER
+    runnerFetch = vi.fn()
+    vi.stubGlobal('fetch', runnerFetch)
+  })
+
+  afterEach(() => {
+    config.FIRMWARE_RUNNER_URL = previousRunnerUrl
+    vi.unstubAllGlobals()
+  })
+
+  it('returns 404 without calling the runner when ENABLE_LOCAL is off', async () => {
+    config.ENABLE_LOCAL = false
+    const res = await app.request('/firmware/status')
+    expect(res.status).toBe(404)
+    expect(runnerFetch).not.toHaveBeenCalled()
+  })
+
+  it('returns 404 without calling the runner when FIRMWARE_RUNNER_URL is empty', async () => {
+    config.FIRMWARE_RUNNER_URL = ''
+    const res = await app.request('/firmware/build', { method: 'POST', headers: { Origin: APP_ORIGIN } })
+    expect(res.status).toBe(404)
+    expect(runnerFetch).not.toHaveBeenCalled()
+  })
+
+  it('GET /firmware/status with a non-loopback Host returns 403 without calling the runner', async () => {
+    const res = await app.request('http://evil.example/firmware/status')
+    expect(res.status).toBe(403)
+    expect(runnerFetch).not.toHaveBeenCalled()
+  })
+
+  it('POST /firmware/build with a foreign Origin returns 403 without calling the runner', async () => {
+    const res = await app.request('/firmware/build', {
+      method: 'POST',
+      headers: { Origin: 'https://evil.example' }
+    })
+    expect(res.status).toBe(403)
+    expect(runnerFetch).not.toHaveBeenCalled()
+  })
+
+  it('GET /firmware/status passes the runner status through', async () => {
+    const body = { state: 'success', files: ['left.uf2'], log: ['built /out/left.uf2'] }
+    runnerReplies(200, body)
+    const res = await app.request('/firmware/status')
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual(body)
+    const [url, init] = runnerFetch.mock.calls[0]
+    expect(String(url)).toBe(`${RUNNER}/status`)
+    expect(init.method).toBe('GET')
+  })
+
+  it('POST /firmware/build passes 202 and 409 through', async () => {
+    runnerReplies(202, { state: 'running' })
+    const started = await app.request('/firmware/build', { method: 'POST', headers: { Origin: APP_ORIGIN } })
+    expect(started.status).toBe(202)
+    expect(await started.json()).toEqual({ state: 'running' })
+    const [url, init] = runnerFetch.mock.calls[0]
+    expect(String(url)).toBe(`${RUNNER}/build`)
+    expect(init.method).toBe('POST')
+
+    runnerReplies(409, { state: 'running' })
+    const busy = await app.request('/firmware/build', { method: 'POST', headers: { Origin: APP_ORIGIN } })
+    expect(busy.status).toBe(409)
+  })
+
+  it('returns 502 when the runner answers with another status', async () => {
+    runnerReplies(500, { error: 'boom' })
+    const res = await app.request('/firmware/status')
+    expect(res.status).toBe(502)
+    expect(await res.json()).toEqual({ error: 'runner_failed' })
+  })
+
+  it('returns 502 when the runner is unreachable', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    runnerFetch.mockRejectedValue(new TypeError('fetch failed'))
+    const res = await app.request('/firmware/status')
+    expect(res.status).toBe(502)
+    expect(await res.json()).toEqual({ error: 'runner_unreachable' })
+  })
+})

@@ -61,6 +61,7 @@ async function localAdapterGuard(c: Context, next: () => Promise<void>) {
 
 keyboardsRoutes.use('/layout', localAdapterGuard)
 keyboardsRoutes.use('/keymap', localAdapterGuard)
+keyboardsRoutes.use('/firmware/*', localAdapterGuard)
 
 function isNotFoundError(err: unknown): boolean {
   return (
@@ -107,6 +108,29 @@ keyboardsRoutes.get('/keymap', c => {
     return localLoadError(c, err)
   }
 })
+
+const RUNNER_TIMEOUT_MS = 5000
+
+/** Forward to the firmware build server; only its own answers (200, 202, 409) pass through. */
+async function proxyFirmwareRunner(c: Context, method: 'GET' | 'POST', runnerPath: string) {
+  if (!config.ENABLE_LOCAL || !config.FIRMWARE_RUNNER_URL) return c.body(null, 404)
+  try {
+    const res = await fetch(new URL(runnerPath, config.FIRMWARE_RUNNER_URL), {
+      method,
+      signal: AbortSignal.timeout(RUNNER_TIMEOUT_MS)
+    })
+    if (res.status !== 200 && res.status !== 202 && res.status !== 409) {
+      return c.json({ error: 'runner_failed' }, 502)
+    }
+    return c.json(await res.json(), res.status as 200 | 202 | 409)
+  } catch (err) {
+    console.error(err)
+    return c.json({ error: 'runner_unreachable' }, 502)
+  }
+}
+
+keyboardsRoutes.get('/firmware/status', c => proxyFirmwareRunner(c, 'GET', '/status'))
+keyboardsRoutes.post('/firmware/build', c => proxyFirmwareRunner(c, 'POST', '/build'))
 
 keyboardsRoutes.post('/keymap', async c => {
   if (!config.ENABLE_LOCAL) return c.body(null, 404)

@@ -1,0 +1,154 @@
+<script lang="ts">
+  import {
+    fetchFirmwareStatus,
+    startFirmwareBuild,
+    type LocalFirmwareStatus
+  } from '../api.js'
+  import Button from './Common/Button.svelte'
+  import Spinner from './Common/Spinner.svelte'
+
+  const POLL_MS = 2000
+  const LOG_LINES = 60
+
+  interface Props {
+    /** The draft has changes not yet written; the build reads the files on disk. */
+    dirty: boolean
+    saving: boolean
+  }
+
+  let { dirty, saving }: Props = $props()
+
+  /** undefined while loading, null when the API has no build server. */
+  let status = $state<LocalFirmwareStatus | null | undefined>(undefined)
+  let error = $state('')
+  /** Bumped after every status answer, so the next poll waits for the previous one. */
+  let answers = $state(0)
+
+  const running = $derived(status?.state === 'running')
+  const logTail = $derived(status ? status.log.slice(-LOG_LINES).join('\n') : '')
+
+  async function refresh() {
+    try {
+      status = await fetchFirmwareStatus()
+      error = ''
+    } catch (err) {
+      error = err instanceof Error ? err.message : String(err)
+    } finally {
+      answers++
+    }
+  }
+
+  async function build() {
+    try {
+      status = await startFirmwareBuild()
+      error = ''
+    } catch (err) {
+      error = err instanceof Error ? err.message : String(err)
+    }
+  }
+
+  $effect(() => {
+    void refresh()
+  })
+
+  // Poll while a build runs, and retry while the build server cannot be reached.
+  $effect(() => {
+    void answers
+    if (!running && !error) return
+    const timer = window.setTimeout(() => void refresh(), POLL_MS)
+    return () => window.clearTimeout(timer)
+  })
+</script>
+
+{#if status !== null}
+  <Button
+    title={dirty
+      ? 'Write files first: the build uses the files on disk'
+      : 'Build the firmware from the zmk-config on disk into the firmware folder'}
+    disabled={!status || dirty || saving || running}
+    onclick={() => void build()}
+  >
+    {running ? 'Building' : 'Build firmware'}
+    {#if running}<Spinner />{/if}
+  </Button>
+  {#if dirty && !running}
+    <span class="hint">Write files first</span>
+  {/if}
+  {#if error}
+    <span class="hint failure" role="alert">{error}</span>
+  {:else if status && status.state !== 'idle'}
+    <details class="result {status.state}">
+      <summary>
+        {#if status.state === 'running'}
+          Log
+        {:else if status.state === 'success'}
+          Built {status.files.length} {status.files.length === 1 ? 'file' : 'files'}
+        {:else}
+          Build failed
+        {/if}
+      </summary>
+      <div class="panel">
+        {#if status.state === 'success'}
+          <ul>
+            {#each status.files as file}<li>firmware/{file}</li>{/each}
+          </ul>
+        {/if}
+        <pre>{logTail}</pre>
+      </div>
+    </details>
+  {/if}
+{/if}
+
+<style>
+  .hint,
+  summary {
+    font-size: var(--font-sm);
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  .failure,
+  .result.failure summary {
+    color: var(--danger-ink);
+  }
+
+  .result {
+    position: relative;
+  }
+
+  summary {
+    cursor: pointer;
+  }
+
+  .result.success summary {
+    color: var(--accent-strong);
+  }
+
+  .panel {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 4px);
+    z-index: 20;
+    width: min(70ch, 90vw);
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: var(--surface);
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.15);
+  }
+
+  ul {
+    margin: 0 0 6px;
+    padding-left: 18px;
+    font-size: var(--font-sm);
+  }
+
+  pre {
+    max-height: 40vh;
+    margin: 0;
+    overflow: auto;
+    font-size: var(--font-xs);
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+</style>

@@ -44,7 +44,8 @@ function isApiPath(reqPath: string): boolean {
     reqPath === '/health' ||
     reqPath.startsWith('/github') ||
     reqPath.startsWith('/layout') ||
-    reqPath.startsWith('/keymap')
+    reqPath.startsWith('/keymap') ||
+    reqPath.startsWith('/firmware')
   )
 }
 

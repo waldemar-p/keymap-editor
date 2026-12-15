@@ -90,5 +90,7 @@ export const config = {
   WEB_DIST: env('WEB_DIST')
     ? path.resolve(env('WEB_DIST'))
     : path.join(REPO_ROOT, 'apps/web/dist'),
-  ZMK_CONFIG_PATH: env('ZMK_CONFIG_PATH', path.join(REPO_ROOT, 'zmk-config'))
+  ZMK_CONFIG_PATH: env('ZMK_CONFIG_PATH', path.join(REPO_ROOT, 'zmk-config')),
+  /** Local firmware build server (`docker/zmk-build.py --serve`); empty turns the build routes off. */
+  FIRMWARE_RUNNER_URL: env('FIRMWARE_RUNNER_URL')
 }

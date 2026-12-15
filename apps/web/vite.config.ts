@@ -25,6 +25,7 @@ export default defineConfig({
       '/health': apiProxy,
       '/layout': apiProxy,
       '/keymap': apiProxy,
+      '/firmware': apiProxy,
       '/github': apiProxy
     }
   }

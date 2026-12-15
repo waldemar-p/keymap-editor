@@ -21,6 +21,7 @@
   import Loader from './lib/components/Common/Loader.svelte'
   import github from './lib/github/api.svelte.js'
   import FirmwareBuild from './lib/components/FirmwareBuild.svelte'
+  import LocalFirmwareBuild from './lib/components/LocalFirmwareBuild.svelte'
   import ChromeStatus from './lib/components/Common/ChromeStatus.svelte'
   import Button from './lib/components/Common/Button.svelte'
 
@@ -284,6 +285,7 @@
                 {editor.saving ? 'Saving' : 'Write files'}
                 {#if editor.saving}<Spinner />{/if}
               </Button>
+              <LocalFirmwareBuild dirty={editor.isDirty} saving={editor.saving} />
             {/if}
             {#if editor.source === 'github'}
               <Button

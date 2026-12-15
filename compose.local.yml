@@ -14,6 +14,31 @@ services:
         target: /zmk-config
         bind:
           create_host_path: false
+    environment:
+      FIRMWARE_RUNNER_URL: http://firmware-runner:8000
+
+  # Answers the editor's Build firmware button; no published port, only `app` reaches it.
+  firmware-runner: &firmware
+    # The image ZMK's own build-user-config workflow uses.
+    image: zmkfirmware/zmk-build-arm:stable
+    entrypoint: [python3, /zmk-build.py, --serve]
+    volumes:
+      - ./docker/zmk-build.py:/zmk-build.py:ro
+      - type: bind
+        source: ${ZMK_CONFIG_DIR:-./zmk-config}
+        target: /zmk-config
+        read_only: true
+        bind:
+          create_host_path: false
+      - ${FIRMWARE_DIR:-./firmware}:/out
+      # West workspace (ZMK, Zephyr, modules, build dirs), kept between runs.
+      - zmk-west:/west
+
+  # One-off build from the command line: `run --rm firmware [name ...]`.
+  firmware:
+    <<: *firmware
+    profiles: [firmware]
+    entrypoint: [python3, /zmk-build.py]
 
   dev:
     profiles: [dev]
@@ -28,23 +53,6 @@ services:
       - /app/apps/api/node_modules
       - /app/apps/web/node_modules
       - /app/packages/keymap-core/node_modules
-
-  firmware:
-    profiles: [firmware]
-    # The image ZMK's own build-user-config workflow uses.
-    image: zmkfirmware/zmk-build-arm:stable
-    entrypoint: [python3, /zmk-build.py]
-    volumes:
-      - ./docker/zmk-build.py:/zmk-build.py:ro
-      - type: bind
-        source: ${ZMK_CONFIG_DIR:-./zmk-config}
-        target: /zmk-config
-        read_only: true
-        bind:
-          create_host_path: false
-      - ${FIRMWARE_DIR:-./firmware}:/out
-      # West workspace (ZMK, Zephyr, modules, build dirs), kept between runs.
-      - zmk-west:/west
 
 volumes:
   zmk-west:
