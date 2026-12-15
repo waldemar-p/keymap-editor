@@ -157,3 +157,40 @@ Depends on: none
 ### S-24 Deduplicate core helpers and guard embedded data
 One `TextEdit`/`insertAtLine`/`contentIndent`, one block-removal helper, one `escapeRegExp`, one root-node finder; a generator script or sync test for every `system-*-symbols.ts`; replace the hand-kept `GETTER_NAMES` list in `assign-api.ts`.
 Depends on: S-21
+
+## Phase 6: loading without `info.json`
+
+### S-29 Show why the Local source failed to load
+When `zmk-config/config` has a `.keymap` but neither `info.json` nor `<name>.json`, `GET /layout` returns 404 and the promise in `KeyboardPicker.svelte` (the `source === 'local'` effect) rejects unhandled. The picker then stays on Demo without a message. Either show the error with the file names it looked for, or infer a layout as Clipboard does (`loadKeyboardBundle` with `infoJson: null`) and show the inferred-layout warning.
+- [ ] A Local load failure shows a message naming `config/info.json` and `config/<name>.json`
+- [ ] No unhandled rejection in the console
+Depends on: none
+
+### S-30 Offer a bundled demo layout when the paste has no `info.json`
+Clipboard without `info.json` draws a flat inferred grid. When the key count matches a Demo keyboard from `catalog.json`, offer its layout (e.g. Sofle, 60 keys), loaded through `apps/web/src/lib/demo/` per AGENTS.md invariant 4.
+- [ ] Pasting a 60-key Sofle `.keymap` without `info.json` offers the Sofle layout
+- [ ] Picking it draws the Sofle geometry; declining keeps the inferred grid
+Depends on: none
+Kind: decision (whether to match by key count, by a user pick, or both)
+
+### S-31 Mark the keys that press a knob
+A knob press is a normal matrix key, so the board draws it as a plain keycap, and nothing connects it to the turn bindings in the encoder strip above the board. The layout's `sensors` entries name the encoders but not their press key, so the press position needs a source: an optional key index per sensor in `info.json`, or a user pick that is stored with the layout.
+- [ ] The press key of each encoder shows a knob marker on the board
+- [ ] Hovering a turn in the encoder strip highlights the matching press key, and the other way round
+- [ ] A layout without press positions draws as before
+Depends on: none
+Kind: decision (where the press position comes from), then code
+
+## Phase 7: from editor to keyboard
+
+### S-32 Build the firmware locally in Docker
+The `firmware` service in `compose.local.yml` runs `docker/zmk-build.py` in `zmkfirmware/zmk-build-arm:stable` and builds every `build.yaml` target of the mounted zmk-config into `FIRMWARE_DIR`. The GitHub Actions build in the zmk-config stays as it is.
+- [x] `run --rm firmware` writes one `.uf2` per `build.yaml` target
+- [ ] `run --rm firmware sofle_left` builds only that target
+- [ ] A second run without `west.yml` changes skips `west update`
+Depends on: none
+
+### S-33 Flash a half when its bootloader drive appears
+A host script, using only shell tools, waits for the nice!nano drive (label `NICENANO`), copies the matching `.uf2` from `FIRMWARE_DIR`, and asks for the other half.
+- [ ] Left, then right, flash without picking files by hand
+Depends on: S-32
