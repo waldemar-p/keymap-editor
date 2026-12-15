@@ -12,10 +12,12 @@ Kind: human
 
 ### S-2 Decide whether this fork is deployed and under which name
 The deploy config, `apps/web/index.html` (canonical, og), `robots.txt`, `sitemap.xml`, `GitHubLink.svelte`, the GitHub App slug default `keymap-editor-extended` and `docs/deploy-vps.md` point at katafoxi's domain and repo. The answer decides whether the deploy steps (S-15, S-16) and the rebranding are worth doing, and whether commits by the GitHub App instead of the user (installation token, 5-minute access cache) are acceptable.
-- [ ] Decision recorded: deploy or not, domain, App name, repo link
-- [ ] Decision recorded: keep App-attributed commits or commit with the user token
+- [x] Decision recorded: deploy or not, domain, App name, repo link
+- [x] Decision recorded: keep App-attributed commits or commit with the user token
 Depends on: none
 Kind: decision
+Decision: no deploy. The fork runs locally through `compose.local.yml` with the Local and Clipboard sources and GitHub off, so domain, App name, rebranding and the App-commit question do not apply. S-12, S-13, S-15, S-16 and the GitHub part of S-14 wait until a deploy is planned.
+Status: done
 
 ## Phase 1: data loss and file corruption
 
@@ -87,22 +89,26 @@ Depends on: none
 ### S-12 Deduplicate concurrent OAuth token refreshes
 Two parallel refreshes (`apps/api/src/routes/github.ts:228`) consume the single-use refresh token twice and log the user out; installation tokens already dedupe (`auth.ts:193`).
 Depends on: none
+Deferred: no deploy, GitHub off (S-2).
 
 ### S-13 Harden the session cap, rate limit and logout-on-authorize
 Scripted logins evict other users' sessions (`sessions.ts:151`, cap 10 000); bucket pruning drops active buckets (`github.ts:84`); a cross-site GET `/github/authorize` deletes the session (`github.ts:200`).
 Depends on: none
+Deferred: no deploy, GitHub off (S-2).
 
 ### S-14 Fail fast on unsafe API config
-Refuse `ENABLE_LOCAL` on a non-loopback `HOST` (`config.ts:62`, `keyboards.ts:51` trusts Host/Origin headers); refuse `ENABLE_GITHUB` without `GITHUB_CLIENT_SECRET` (fallback HMAC key `sessions.ts:14`). Harden `isTrustedFirmwareHref` (`apps/web/src/lib/firmware-build.ts:6`) with origin parsing and `zmkBehaviorDocsUrl` with `Object.hasOwn`.
+Refuse `ENABLE_LOCAL` on a non-loopback `HOST` (`config.ts:62`, `keyboards.ts:51` trusts Host/Origin headers), with an explicit opt-in for the Docker setup, which binds `0.0.0.0` inside the container and publishes the port on `127.0.0.1` only; refuse `ENABLE_GITHUB` without `GITHUB_CLIENT_SECRET` (fallback HMAC key `sessions.ts:14`). Harden `isTrustedFirmwareHref` (`apps/web/src/lib/firmware-build.ts:6`) with origin parsing and `zmkBehaviorDocsUrl` with `Object.hasOwn`.
 Depends on: none
 
 ### S-15 Harden the container and deploy
 Node 22/24 and `USER node` in `Dockerfile`; `**/.env` in `.dockerignore` (keeps `deploy/.env` out of the build stage); healthcheck on `/health`; pin `caddy`; checksum for the compose download in `docs/deploy-vps.md`; drop Fly/Heroku leftovers (`Dockerfile:2`, `Procfile`, `config.ts:33`).
 Depends on: S-2
+Deferred: no deploy (S-2).
 
 ### S-16 Harden CI
 Node version as in S-15; actions pinned by SHA; `persist-credentials: false`; drop the `final_refactoring` triggers.
 Depends on: S-2
+Deferred: no deploy (S-2).
 
 ### S-17 Self-host the web fonts
 `apps/web/index.html:30` loads five families from Google; measure subset sizes first, then drop the CSP entries (`apps/api/src/index.ts:75`).
@@ -190,7 +196,23 @@ The `firmware` service in `compose.local.yml` runs `docker/zmk-build.py` in `zmk
 - [ ] A second run without `west.yml` changes skips `west update`
 Depends on: none
 
-### S-33 Flash a half when its bootloader drive appears
-A host script, using only shell tools, waits for the nice!nano drive (label `NICENANO`), copies the matching `.uf2` from `FIRMWARE_DIR`, and asks for the other half.
-- [ ] Left, then right, flash without picking files by hand
+### S-34 Run the firmware build as a server inside the compose network
+`docker/zmk-build.py --serve` answers `POST /build` (202, or 409 while a build runs) and `GET /status` (state, log tail, built files). The `firmware-runner` service starts with `up` and publishes no port; only the `app` container reaches it.
+- [ ] `POST /build` starts a build; `GET /status` reports `running`, then `success` with the file names
+- [x] A second `POST /build` during a build returns 409
+- [ ] `run --rm firmware` still builds from the command line
 Depends on: S-32
+
+### S-35 Proxy the build through the API's local adapter
+`POST /firmware/build` and `GET /firmware/status` forward to `FIRMWARE_RUNNER_URL` behind the same loopback and CSRF guard as `/keymap`.
+- [x] 404 when `ENABLE_LOCAL` is off or `FIRMWARE_RUNNER_URL` is empty
+- [x] 403 for a non-loopback Host, and for a POST with a foreign Origin
+- [x] The runner's 202/409 and body pass through; an unreachable runner gives 502
+Depends on: S-34
+
+### S-36 Start the build from the editor
+A **Build firmware** button beside **Write files** on the Local source starts the build, polls the status while it runs, and shows the result with the log behind a disclosure.
+- [x] Hidden when the API answers 404 on `/firmware/status`
+- [x] Disabled while the draft has unwritten changes, with a hint to write files first
+- [x] After a successful build the built file names show
+Depends on: S-35

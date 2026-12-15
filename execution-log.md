@@ -1,0 +1,8 @@
+# Execution log
+
+| plan | step id | title | status | date |
+|------|---------|-------|--------|------|
+| plan/review-katafoxi.md | S-32 | Build the firmware locally in Docker | 🔄 | 2026-12-15 |
+| plan/review-katafoxi.md | S-34 | Run the firmware build as a server inside the compose network | 🔄 | 2026-12-15 |
+| plan/review-katafoxi.md | S-35 | Proxy the build through the API's local adapter | ✅ | 2026-12-15 |
+| plan/review-katafoxi.md | S-36 | Start the build from the editor | ✅ | 2026-12-15 |
