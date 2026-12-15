@@ -11,3 +11,4 @@
 | plan/review-katafoxi.md | S-7 | Flush the pending draft write before switching or logging out | ✅ | 2026-12-15 |
 | plan/ui-usability.md | S-41 | Remove Scheme | ✅ | 2026-12-15 |
 | plan/ui-usability.md | S-42 | Review the usability of the editor | ✅ | 2026-12-15 |
+| plan/ui-usability.md | S-43 | Changes view | ✅ | 2026-12-15 |

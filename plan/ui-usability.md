@@ -37,16 +37,21 @@ Not picked, side notes: `KeyboardPicker.svelte` has a "Local" label branch that 
 
 ### S-43 Changes view
 A separate view, opened from the Draft label, that shows the board with only the changed keys marked; each marked key shows its old and new binding (`&kp A` → `&kp B`), every other key is dimmed, and each layer row in the legend shows how many keys changed on it (the UI has no layer tabs). Changes not tied to one key (layer rename, add or remove, combos, hold-tap timing, knob bindings) are listed below the board. `diffKeymaps` in `keymap-core` already returns layer and key index for each binding change.
-- [ ] After changing one key on layer 2, layer 2's row in the legend shows 1 and that key shows its old and new binding
-- [ ] A renamed layer and a changed combo appear in the list below the board
-- [ ] Decided in this step: whether Write files opens this view first or the view is reachable only from the Draft label
+- [x] After changing one key on layer 2, layer 2's row in the legend shows 1 and that key shows its old and new binding
+- [x] A renamed layer and a changed combo appear in the list below the board
+- [x] Decided in this step: whether Write files opens this view first or the view is reachable only from the Draft label
 Depends on: S-42
+Decision: the view opens only from the "Changed" chip; Write files writes at once. A view before each save would cost a click every time and clash with S-45.
+Note: the view draws only the layers with key changes, in their layer colours, and ignores the eye toggles and Stack; the legend is read-only while it is open; `keymapChangesView` and `formatKeymapChange` in `keymap-core` build its data and lines.
+Open: `diffKeymaps` compares layers by position, so deleting a middle layer shows as a rename plus a removal with every later key rebound. The e2e suite was not run.
+Status: done
 
 ### S-44 Cancel reverts a host edit session
 Accept and Cancel in `DecodeSessionBar.svelte` both keep the glyph picks, because each pick is saved at once and undo does not cover host edits. Cancel (and Escape) restores the host layout as it was when the session started; Accept keeps the edits.
 - [ ] After picking a glyph, Cancel shows the old glyph again and a reload still shows the old one
 - [ ] After picking a glyph, Accept keeps it across a reload
 - [ ] Cancel's tooltip says it reverts
+- [ ] Opening the Changes view during a host edit session ends the session the way Cancel does
 Depends on: S-42
 
 ### S-45 Write & build in one click
@@ -58,11 +63,13 @@ Depends on: S-42
 ### S-46 Reorder the ZMK lane
 Order the ZMK lane in `App.svelte` as Source · Draft · Undo · Redo · Discard · Write files · Build firmware, and update the lane description in `docs/TARGET_SYSTEM.md`.
 - [ ] The lane shows the controls in that order
+- [ ] `README.md` and `docs/TARGET_SYSTEM.md` say the "Changed" chip opens the Changes view
 Depends on: S-42
 
 ### S-47 Glyphs / Codes toggle on layer row 0
 The eye on layer row 0 in `HostLegendLayerRow.svelte` switches host glyphs and raw ZMK codes, while on other rows it shows or hides the layer. Row 0 gets a labelled "Glyphs / Codes" toggle instead.
 - [ ] Row 0 shows the labelled toggle and no eye; other rows keep the eye
+- [ ] The toggle is hidden or inert while the Changes view is open, like the other legend controls
 Depends on: S-42
 
 ### S-48 Clear combo panel labels
