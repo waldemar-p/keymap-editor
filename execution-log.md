@@ -9,3 +9,4 @@
 | plan/review-katafoxi.md | S-35 | Proxy the build through the API's local adapter | ✅ | 2026-12-15 |
 | plan/review-katafoxi.md | S-36 | Start the build from the editor | ✅ | 2026-12-15 |
 | plan/review-katafoxi.md | S-7 | Flush the pending draft write before switching or logging out | ✅ | 2026-12-15 |
+| plan/ui-usability.md | S-41 | Remove Scheme | ✅ | 2026-12-15 |
