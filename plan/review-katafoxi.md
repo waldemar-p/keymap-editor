@@ -6,9 +6,11 @@ Fix the confirmed findings of the review of the katafoxi rewrite (`e794679..8088
 
 ### S-1 Check the committed web dev env file for secrets
 `apps/web/.env.development` was added in history and is git-ignored now; the Bash guard keeps agents from reading it.
-- [ ] The user ran `git log --all -p -- apps/web/.env.development` and confirmed it holds no secret, or rotated what it held
+- [x] The user ran `git log --all -p -- apps/web/.env.development` and confirmed it holds no secret, or rotated what it held
 Depends on: none
 Kind: human
+Outcome: the command prints nothing, so no commit on any local branch ever touched that path; there is nothing to rotate.
+Status: done
 
 ### S-2 Decide whether this fork is deployed and under which name
 The deploy config, `apps/web/index.html` (canonical, og), `robots.txt`, `sitemap.xml`, `GitHubLink.svelte`, the GitHub App slug default `keymap-editor-extended` and `docs/deploy-vps.md` point at katafoxi's domain and repo. The answer decides whether the deploy steps (S-15, S-16) and the rebranding are worth doing, and whether commits by the GitHub App instead of the user (installation token, 5-minute access cache) are acceptable.
