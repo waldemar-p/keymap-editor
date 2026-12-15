@@ -93,3 +93,10 @@ The build server (`docker/zmk-build.py`) keeps only the last build's state and f
 - [ ] After Write files changes a keymap, the UI says the saved files changed
 - [ ] After restarting the build server, the last build and its match state are still shown
 Depends on: S-43
+
+### S-52 Match layers by name in the keymap diff
+`diffKeymaps` in `keymap-core` compares layers by position, so deleting a middle layer shows in the Changes view as a rename plus a removal, with every key of the later layers rebound. Match layers by name first, then pair the unmatched ones by position, so a renamed layer still counts as a rename. Binding changes and the per-layer counts use the draft's layer index.
+- [ ] Deleting Nav from Base / Nav / Sym lists only "Layer 1 removed: Nav" and marks no key as changed
+- [ ] Adding a layer in the middle lists only the added layer
+- [ ] Renaming a layer still lists one rename
+Depends on: S-43
