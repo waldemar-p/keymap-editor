@@ -55,19 +55,24 @@ Depends on: none
 Status: done
 
 ### S-6 Bind stored drafts to the GitHub commit they started from
-`StoredDraft` (`apps/web/src/lib/draft-storage.ts:24`) has no base sha. After a 409 Reload, Restore puts the whole old keymap over the new head and the next commit undoes the other person's changes (`persist-draft.ts:174`); when the draft was already handled, Reload drops live edits without asking (`select-keyboard.ts:93`, `:126`).
+`StoredDraft` (`apps/web/src/lib/draft-storage.ts:24`) has no base sha. After a 409 Reload, Restore puts the whole old keymap over the new head and the next commit undoes the other person's changes (`persist-draft.ts:174`); when the draft was already handled, Reload drops live edits without asking (`select-keyboard.ts:94`, `:127`). Since S-7 a keyboard switch writes the pending edit first, so a 409 Reload of an unhandled draft always reaches the Restore prompt; the App test "retries Commit with the reloaded GitHub head sha" expects that prompt and changes with this step.
 - [ ] The stored draft carries the head sha (and baseline) it was based on
 - [ ] Restore on a changed head warns that the branch moved on and does not silently overwrite
 - [ ] Reload with a changed head never drops unsaved edits without a prompt
 - [ ] e2e: 409 → Reload → prompt covers both paths
 Depends on: none
+Deferred: GitHub off (S-2).
 
 ### S-7 Flush the pending draft write before switching or logging out
 `selectKeyboard` (`select-keyboard.ts:27`) and `reset()` (`state.svelte.ts:249`) cancel the 400 ms persist timer without writing. Also fix the flaky `e2e/github.spec.ts:98`, which races the same timer.
-- [ ] Test: edit, then switch keyboard within 400 ms; the draft is in IndexedDB
-- [ ] Same for logout
+- [x] Test: edit, then switch keyboard within 400 ms; the draft is in IndexedDB
+- [x] Same for logout
+- [x] `resetForTests` still drops a pending draft without writing
 - [ ] `github.spec.ts:98` waits deterministically instead of racing the debounce
 Depends on: none
+Note: logout is GitHub-only (off per S-2), but `clearLoadedKeymap` is source-agnostic, so its unit test stays. The e2e cannot run in the `dev` container (no Playwright browsers); verify it on a host with Chromium.
+Open: the e2e box needs a host with Playwright Chromium. Tests: the null-keymap case asserts only the save count, the migration case neither order nor identity, and T1 deletes `other` only after its asserts pass.
+Status: done (e2e box deferred)
 
 ### S-8 Write layer bindings in key order
 `layerBindingGrid` (`layout.ts:22`) and `renderTable` order cells by `(row, col)`; an `info.json` whose row/col order differs from key order permutes the bindings of every edited layer, while parsing reads them back by index. Logic dates from upstream.
@@ -135,7 +140,7 @@ Add xkeyboard-config's `COPYING` next to `fixtures/xkb/symbols` and the embedded
 Depends on: none
 
 ### S-20 Align docs with the code
-ADR 0003 (OAuth state, Secure flag, 7-day cap, `git status` rule that no code runs), `running-locally.md` (default languages, e2e scope, upstream-era intro), and the branding chosen in S-2.
+ADR 0003 (OAuth state, Secure flag, 7-day cap, `git status` rule that no code runs), `running-locally.md` and `AGENTS.md` (default languages, e2e scope including that the `dev` container has no Playwright browsers, upstream-era intro), and the branding chosen in S-2.
 Depends on: S-2
 
 ## Phase 4: parser robustness
@@ -167,7 +172,7 @@ Depends on: S-4
 ## Phase 5: code quality
 
 ### S-23 Remove test-only and dead code from product sources
-Harness components, `*ForTests` exports, `with-key-edit-session.svelte.ts`, optional methods for test doubles (`publish-keymap.ts:34`), unused `_saveMeta`, DEV-guard the seven production `console` calls, fix the misleading "draft" message at `select-keyboard.ts:230`, no undo step for an Apply without changes.
+Harness components, `*ForTests` exports, `with-key-edit-session.svelte.ts`, optional methods for test doubles (`publish-keymap.ts:34`), unused `_saveMeta`, DEV-guard the seven production `console` calls, give the host-settings catch in `_migrateSessionIdentity` its own message instead of `DRAFT_SAVE_FAILED`, and make both migrate catches append to the notice as `_flushPersist` does, no undo step for an Apply without changes.
 Depends on: none
 
 ### S-24 Deduplicate core helpers and guard embedded data
