@@ -89,8 +89,8 @@
       </summary>
       <div class="panel">
         {#if status.state === 'success'}
-          <ul>
-            {#each status.files as file}<li>{status.dir}/{file}</li>{/each}
+          <ul class="built">
+            {#each status.files as file}<li>{status.dir}/<strong>{file}</strong></li>{/each}
           </ul>
         {/if}
         <pre>{logTail}</pre>
@@ -137,9 +137,13 @@
     box-shadow: 0 4px 16px rgb(0 0 0 / 0.15);
   }
 
-  ul {
-    margin: 0 0 6px;
-    padding-left: 18px;
+  .built {
+    margin: 0 0 8px;
+    padding: 6px 8px 6px 24px;
+    border: 1px solid var(--accent);
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+    color: var(--accent-strong);
     font-size: var(--font-sm);
   }
 
