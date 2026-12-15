@@ -41,10 +41,18 @@ Status: done
 
 ### S-5 Stop macro expansion from re-expanding itself
 `expandMacros` (`dts-keymap.ts:158`) re-expands up to 32 passes with no self-reference guard or size cap: `#define X X X` doubles each pass. It runs synchronously in the API on GitHub and Local loads, so one crafted repo blocks the shared server.
-- [ ] Test: `#define X X X` with `&kp X` expands once, as cpp does, and returns fast
-- [ ] Test: `#define A &kp A` does not nest
-- [ ] An output size cap returns a parse warning instead of allocating
+- [x] Test: `#define X X X` with `&kp X` expands once, as cpp does, and returns fast
+- [x] Test: `#define A &kp A` does not nest
+- [x] An output size cap returns a parse warning instead of allocating
+- [x] Test: indirect cycle `#define A B` / `#define B A C` stops at the painted name (`&kp A C`)
+- [x] `macrosAppearInText` scans the text once instead of running a regex per `#define`
+- [x] `tokenizeBindingsDetailed` (`dts-scan.ts`) is linear on long tokens
+- [x] Only bindings that use a macro are expanded and charged to the budget
+- [x] English UI message for `macros_expansion_limit` (`keymap-save-warnings.ts`)
+Approach: recursive per-word expansion with an active-name set (cpp painted-blue rule), a per-parse budget shared by layers, sensor-bindings and combos (output characters plus each expanded macro name), and a nesting cap of 32, both reported as `macros_expansion_limit`.
+Open: `compileMacros` tokenizes every `#define` value to set `multiBinding`, also for unused ones, and Save compiles twice; linear, about 1 s for a 2 MB file of 128k defines.
 Depends on: none
+Status: done
 
 ### S-6 Bind stored drafts to the GitHub commit they started from
 `StoredDraft` (`apps/web/src/lib/draft-storage.ts:24`) has no base sha. After a 409 Reload, Restore puts the whole old keymap over the new head and the next commit undoes the other person's changes (`persist-draft.ts:174`); when the draft was already handled, Reload drops live edits without asking (`select-keyboard.ts:93`, `:126`).
@@ -163,7 +171,7 @@ Harness components, `*ForTests` exports, `with-key-edit-session.svelte.ts`, opti
 Depends on: none
 
 ### S-24 Deduplicate core helpers and guard embedded data
-One `TextEdit`/`insertAtLine`/`contentIndent`, one block-removal helper, one `escapeRegExp`, one root-node finder; a generator script or sync test for every `system-*-symbols.ts`; replace the hand-kept `GETTER_NAMES` list in `assign-api.ts`.
+One `TextEdit`/`insertAtLine`/`contentIndent`, one block-removal helper, one `escapeRegExp` (`dts-scan.ts:70`, `xkb-symbols.ts:49`), one root-node finder; a generator script or sync test for every `system-*-symbols.ts`; replace the hand-kept `GETTER_NAMES` list in `assign-api.ts`.
 Depends on: S-21
 
 ## Phase 6: loading without `info.json`

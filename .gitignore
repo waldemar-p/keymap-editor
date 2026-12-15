@@ -26,6 +26,9 @@ coverage/
 deploy/.env
 *.pem
 
+# Plan-step run files
+.claude/run/
+
 # Editor
 .idea/
 .vscode/
