@@ -31,12 +31,6 @@ Paste a ZMK `.keymap` without `info.json` (Clipboard), or open a GitHub `zmk-con
 
 ![Clipboard mode with inferred rectangular layout](docs/screenshots/clipboard-inferred.png)
 
-### Scheme — matrix row/col
-
-**Scheme** overlays matrix coordinates and row/column guides on the physical layout (useful when wiring or checking `info.json`).
-
-![Scheme mode on Lily58](docs/screenshots/scheme-lily58.png)
-
 ### Host edit — Alt+click
 
 Hover peeks at host levels; **Alt+click** locks an edit session (Accept / Cancel). System layouts fork to a user copy on first change; Linux (xkb) and Windows (`.klc`) install live in the Host lane.

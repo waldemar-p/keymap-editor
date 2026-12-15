@@ -4,7 +4,6 @@
 export {
   adoptHoldTaps,
   adoptSensorBindings,
-  cloneLayout,
   cloneParsedKeymap,
   cloneSensorBinding
 } from '@keymap-editor/keymap-core'

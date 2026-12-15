@@ -393,7 +393,6 @@ class DiscardDraftCommand implements fc.AsyncCommand<Model, typeof editor> {
     await r.discardDraft()
     expect(keymapsAreEqual(r.draftKeymap!, r.baselineKeymap!)).toBe(true)
     expect(r.draftKeymap).toEqual(r.baselineKeymap)
-    expect(r.layout).toEqual(r.baselineLayout)
     finish(m, r, false)
   }
   toString(): string {

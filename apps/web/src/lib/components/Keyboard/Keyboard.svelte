@@ -7,7 +7,6 @@
     mergeHoldTapCatalog,
     mergeRecipeCatalog,
     effectiveShownLayers,
-    isBlankLayerBinding,
     layerLegendSymbol,
     shouldOfferComboDictionary,
     usedKeycodesRevision,
@@ -30,7 +29,6 @@
   import { buildSearchContext } from '../../search-context'
   import { getKeyBoundingBox } from '../../key-units'
   import KeyboardLayout from './KeyboardLayout.svelte'
-  import MatrixSchemeOverlay from './MatrixSchemeOverlay.svelte'
   import ComboArcsOverlay from './ComboArcsOverlay.svelte'
   import ComboDictionary from './ComboDictionary.svelte'
   import ComboPanel from '../ComboPanel.svelte'
@@ -43,11 +41,6 @@
     hostView?: HostLegendView
     layerView?: LayerView
     legendHover?: LegendHover | null
-    /**
-     * Firmware-scheme view: show every matrix slot (including absent) and
-     * draw layout row/col rails. The legend column owns the toggle.
-     */
-    schemeMode?: boolean
   }
 
   let {
@@ -56,8 +49,7 @@
     onUpdate,
     hostView,
     layerView,
-    legendHover = null,
-    schemeMode = false
+    legendHover = null
   }: Props = $props()
 
   const definitionsBox = getDefinitionsContext()
@@ -154,7 +146,6 @@
   function openComboFromBoard(comboId: string) {
     editor.activeComboId = comboId
     if (!editor.comboMode) {
-      editor.schemeMode = false
       editor.comboMode = true
     }
     editor.refreshComboNotice()
@@ -166,10 +157,7 @@
     if (comboId) openComboFromBoard(comboId)
   }
 
-  const hiddenKeys = $derived.by(() => {
-    if (schemeMode) return new Set<number>()
-    return new Set(absentLayoutIndexes(layout))
-  })
+  const hiddenKeys = $derived(new Set(absentLayoutIndexes(layout)))
 
   const bounds = $derived.by(() => {
     let minX = Infinity
@@ -312,9 +300,6 @@
     const layer = keymap.layers[layerIndex]
     if (!layer) return
     if (keyIndex < 0 || keyIndex >= layer.length) return
-    if (schemeMode && !isBlankLayerBinding(binding)) {
-      editor.promoteAbsentKey(keyIndex, binding)
-    }
     handleUpdateLayer(layerIndex, [
       ...layer.slice(0, keyIndex),
       binding,
@@ -372,15 +357,6 @@
                   ? { positions: new Set(hover.positions), faceLayer: hover.faceLayer }
                   : null
               }}
-            />
-          {/if}
-          {#if schemeMode}
-            <MatrixSchemeOverlay
-              {layout}
-              width={bounds.width}
-              height={bounds.height}
-              minX={bounds.minX}
-              minY={bounds.minY}
             />
           {/if}
         {/if}

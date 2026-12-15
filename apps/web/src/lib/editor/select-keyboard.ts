@@ -17,7 +17,7 @@ import {
   saveHostLegendView
 } from '../host-layout-store'
 import { formatKeymapSaveWarningNotices } from '../keymap-save-warnings.js'
-import { adoptHoldTaps, adoptSensorBindings, cloneLayout, cloneParsedKeymap } from './keymap-clone'
+import { adoptHoldTaps, adoptSensorBindings, cloneParsedKeymap } from './keymap-clone'
 import type { EditorState } from './state.svelte'
 import type { GithubKeyboardSelection, KeyboardSelection } from './types'
 import { DRAFT_SAVE_FAILED } from './persist-draft'
@@ -78,8 +78,6 @@ export async function selectKeyboard(this: EditorState, event: KeyboardSelection
     this.clipboardOriginalSource = null
   }
   this.layout = event.layout ?? null
-  this.baselineLayout = cloneLayout(event.layout)
-  this.schemeMode = false
   this.comboMode = false
   this.activeComboId = null
   this.comboNotice = null
@@ -162,7 +160,6 @@ export async function _preserveGithubSession(this: EditorState,
   this.githubMeta = github
   if (event.layout) {
     this.layout = event.layout
-    this.baselineLayout = cloneLayout(event.layout)
   }
   this.baselineKeymap = cloneParsedKeymap(km)
   const adopted = adoptSensorBindings(
@@ -170,7 +167,6 @@ export async function _preserveGithubSession(this: EditorState,
     this.baselineKeymap
   )
   if (adopted !== this.draftKeymap) this.draftKeymap = adopted
-  this.schemeMode = false
   this.comboMode = false
   this.activeComboId = null
   this.comboNotice = null

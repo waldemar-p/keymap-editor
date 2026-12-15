@@ -34,7 +34,6 @@ describe('editor combo mode', () => {
     ])
     editor.toggleComboMode()
     expect(editor.comboMode).toBe(true)
-    expect(editor.schemeMode).toBe(false)
     expect(editor.activeComboId).toBe('combo_esc')
   })
 

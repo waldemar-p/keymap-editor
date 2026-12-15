@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   adoptHoldTaps,
   adoptSensorBindings,
-  cloneLayout,
   cloneParsedKeymap,
   cloneSensorBinding
 } from './keymap-clone.js'
@@ -11,20 +10,6 @@ import type { ParsedKeymap } from './types.js'
 function kp(code: string) {
   return { value: '&kp', params: [{ value: code, params: [] }] }
 }
-
-describe('cloneLayout', () => {
-  it('returns null for nullish input', () => {
-    expect(cloneLayout(null)).toBeNull()
-    expect(cloneLayout(undefined)).toBeNull()
-  })
-
-  it('shallow-clones keys so edits do not mutate the source', () => {
-    const layout = [{ x: 0, y: 0, row: 0, col: 0, absent: true }]
-    const copy = cloneLayout(layout)!
-    copy[0].absent = false
-    expect(layout[0].absent).toBe(true)
-  })
-})
 
 describe('cloneSensorBinding', () => {
   it('deep-clones params', () => {

@@ -2,6 +2,7 @@
   import {
     getBehaviorCatalog,
     getKeycodeCatalog,
+    type LayoutKey,
     type ParsedKeymap
   } from '@keymap-editor/keymap-core'
   import { untrack } from 'svelte'
@@ -12,9 +13,16 @@
 
   interface Props {
     initialKeymap?: ParsedKeymap
+    layout?: LayoutKey[]
   }
 
-  let { initialKeymap }: Props = $props()
+  let {
+    initialKeymap,
+    layout = [
+      { x: 0, y: 0, row: 0, col: 0 },
+      { x: 1, y: 0, row: 0, col: 1 }
+    ]
+  }: Props = $props()
 
   const definitions = {
     keycodes: getKeycodeCatalog(),
@@ -26,11 +34,6 @@
       return definitions
     }
   })
-
-  const layout = [
-    { x: 0, y: 0, row: 0, col: 0 },
-    { x: 1, y: 0, row: 0, col: 1 }
-  ]
 
   const preset = (): ParsedKeymap => ({
     layer_names: ['Base', 'Raise'],

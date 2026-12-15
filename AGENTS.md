@@ -39,7 +39,7 @@ Conventional Commits: `type(scope): description`, in English, one intent per com
 - Work around empty Vite CSS HMR (`__vite__css = ""`) by inlining a sidecar `.css` into the Svelte component. Restart/clear the Vite cache and keep the file split. See [`.cursor/rules/vite-css.mdc`](.cursor/rules/vite-css.mdc).
 - Add non-English UI strings; the SPA chrome is English-only for now (see invariant 8).
 - Reintroduce hover-to-edit / pin-without-Alt on the decode card, or treat Export xkb as the only host install path (see ADR 0004).
-- Put **Show empty row** or blank-top-row auto-hide back; default view hides only `absent` slots, and **Scheme** is the board disclosure for the full matrix.
+- Put **Show empty row** or blank-top-row auto-hide back; default view hides only `absent` slots.
 - Put **Stack** or **Differences** back in the Host lane. They sit on the assembly line, left of the remembered chips.
 
 ## Docs map

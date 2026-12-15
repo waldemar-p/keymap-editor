@@ -259,6 +259,20 @@ describe('Keyboard layers', () => {
     return view
   }
 
+  it('does not draw absent matrix positions', () => {
+    view = mount(Harness, {
+      target,
+      props: {
+        layout: [
+          { x: 0, y: 0, row: 0, col: 0, absent: true },
+          { x: 1, y: 0, row: 0, col: 1 }
+        ]
+      }
+    }) as HarnessView
+    flushSync()
+    expect(target.querySelectorAll('.key')).toHaveLength(1)
+  })
+
   it('shows the hovered legend layer on the encoder strip and the base layer at rest', () => {
     open({
       layer_names: ['Base', 'Raise'],

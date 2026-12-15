@@ -384,7 +384,6 @@
         hostView={editor.hostLegend}
         layerView={editor.layerView}
         legendHover={editor.legendHover}
-        schemeMode={editor.schemeMode}
       />
     {/if}
   </div>

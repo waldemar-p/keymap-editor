@@ -79,11 +79,6 @@ export class EditorState {
   /** Pasted `.keymap` kept for clipboard splice / Copy. */
   clipboardOriginalSource = $state<string | null>(null)
   layout = $state<LayoutKey[] | null>(null)
-  /**
-   * Layout as last loaded. Scheme-mode `promoteAbsentKey` mutates `layout` only;
-   * Discard restores this baseline. Not part of undo/redo.
-   */
-  baselineLayout = $state<LayoutKey[] | null>(null)
   /** Last loaded / successfully published+reloaded keymap. */
   baselineKeymap = $state.raw<ParsedKeymap | null>(null)
   /** Live editor document; always set after load. */
@@ -139,8 +134,6 @@ export class EditorState {
    * legend table. Off by default; not stored with the legend view.
    */
   layerTonesOn = $state(false)
-  /** Full matrix + layout row/col rails on the board. Session-only; not stored. */
-  schemeMode = $state(false)
   /**
    * Session mode: list/edit ZMK combos and pick `key-positions` on the board.
    * Not stored with the keymap draft identity.
@@ -260,12 +253,10 @@ export class EditorState {
     this.githubMeta = null
     this.clipboardOriginalSource = null
     this.layout = null
-    this.baselineLayout = null
     this.baselineKeymap = null
     this.draftKeymap = null
     this.clearHistory()
     this.saving = false
-    this.schemeMode = false
     this.comboMode = false
     this.activeComboId = null
     this.comboNotice = null

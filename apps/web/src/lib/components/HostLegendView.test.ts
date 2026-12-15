@@ -107,37 +107,15 @@ describe('HostLegendView', () => {
     expect(tones.classList.contains('on')).toBe(true)
   })
 
-  it('shows a scheme toggle beside layer colors', () => {
+  it('orders the view toggles', () => {
     mountView()
-
     const modes = [...target.querySelectorAll('.view-toggle')]
-    const scheme = button('Show matrix scheme')
-    const board = target.querySelector('.board-row')
-    if (!(board instanceof HTMLElement)) throw new Error('missing board row')
     expect(modes.map(el => el.getAttribute('aria-label'))).toEqual([
       'Stack languages',
       'Highlight symbol differences',
       'Layer colors',
-      'Show matrix scheme',
       'Edit ZMK combos: pick key positions on the board'
     ])
-    expect(board.contains(modes[2]!)).toBe(true)
-    expect(board.contains(scheme)).toBe(true)
-    expect(modes[2]?.nextElementSibling?.classList.contains('scheme-slot')).toBe(true)
-    expect(scheme.classList.contains('view-toggle')).toBe(true)
-    expect(scheme.classList.contains('half')).toBe(true)
-    expect(scheme.classList.contains('on')).toBe(false)
-    expect(scheme.getAttribute('aria-pressed')).toBe('false')
-    expect(scheme.querySelector('.view-label')?.textContent).toBe('Scheme')
-
-    scheme.click()
-    flushSync()
-    expect(editor.schemeMode).toBe(true)
-    expect(editor.comboMode).toBe(false)
-    expect(scheme.getAttribute('aria-label')).toBe('Hide matrix scheme')
-    expect(scheme.getAttribute('aria-pressed')).toBe('true')
-    expect(scheme.classList.contains('on')).toBe(true)
-    expect(scheme.querySelector('.view-label')?.textContent).toBe('Scheme')
   })
 
   it('toggles combo mode from the Combos control', () => {
@@ -149,14 +127,7 @@ describe('HostLegendView', () => {
     combos.click()
     flushSync()
     expect(editor.comboMode).toBe(true)
-    expect(editor.schemeMode).toBe(false)
     expect(combos.getAttribute('aria-label')).toBe('Exit combo editing')
     expect(combos.getAttribute('aria-pressed')).toBe('true')
-  })
-
-  it('keeps the scheme slot beside layer colors', () => {
-    mountView()
-    expect(target.querySelector('.board-row .scheme-slot')).toBeInstanceOf(HTMLElement)
-    expect(button('Layer colors').classList.contains('half')).toBe(true)
   })
 })

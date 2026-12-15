@@ -18,9 +18,6 @@
       ? 'Highlight symbol differences between the languages on the key'
       : 'Highlight symbol differences. Draw two host languages on the key first.'
   )
-  const schemeTitle = $derived(
-    editor.schemeMode ? 'Hide matrix scheme' : 'Show matrix scheme'
-  )
   const comboTitle = $derived(
     editor.comboMode
       ? 'Exit combo editing'
@@ -79,50 +76,21 @@
     </div>
   </div>
 
-  <div class="board-row" role="group" aria-label="Keyboard layout view">
-    <PressToggle
-      class="view-toggle half"
-      pressed={editor.layerTonesOn}
-      aria-label="Layer colors"
-      title="Tint each firmware layer on the key with a soft wash."
-      onclick={() => (editor.layerTonesOn = !editor.layerTonesOn)}
-    >
-      <svg class="layer-tones-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-        <rect x="0" y="1" width="16" height="3" rx="0.5" opacity="0.4" />
-        <rect x="0" y="5" width="16" height="3" rx="0.5" opacity="0.58" />
-        <rect x="0" y="9" width="16" height="3" rx="0.5" opacity="0.76" />
-        <rect x="0" y="13" width="16" height="3" rx="0.5" opacity="0.94" />
-      </svg>
-      <span class="view-label">Colors</span>
-    </PressToggle>
-    <div class="scheme-slot">
-      <PressToggle
-        class="view-toggle half"
-        pressed={editor.schemeMode}
-        aria-label={schemeTitle}
-        title={schemeTitle}
-        onclick={() => {
-          if (!editor.schemeMode) {
-            if (editor.comboMode && !editor.tryExitComboMode()) return
-            editor.schemeMode = true
-          } else {
-            editor.schemeMode = false
-          }
-        }}
-      >
-        <svg class="scheme-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-          <path
-            d="M2 3.5h12M2 8h12M2 12.5h12M4 2v12M8 2v12M12 2v12"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.25"
-            stroke-linecap="round"
-          />
-        </svg>
-        <span class="view-label">Scheme</span>
-      </PressToggle>
-    </div>
-  </div>
+  <PressToggle
+    class="view-toggle"
+    pressed={editor.layerTonesOn}
+    aria-label="Layer colors"
+    title="Tint each firmware layer on the key with a soft wash."
+    onclick={() => (editor.layerTonesOn = !editor.layerTonesOn)}
+  >
+    <svg class="layer-tones-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+      <rect x="0" y="1" width="16" height="3" rx="0.5" opacity="0.4" />
+      <rect x="0" y="5" width="16" height="3" rx="0.5" opacity="0.58" />
+      <rect x="0" y="9" width="16" height="3" rx="0.5" opacity="0.76" />
+      <rect x="0" y="13" width="16" height="3" rx="0.5" opacity="0.94" />
+    </svg>
+    <span class="view-label">Colors</span>
+  </PressToggle>
 
   <PressToggle
     class="view-toggle"
@@ -202,43 +170,12 @@
     pointer-events: auto;
   }
 
-  .board-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 3px;
-    align-items: stretch;
-  }
-
-  .scheme-slot {
-    min-width: 0;
-    min-height: 22px;
-  }
-
-  .legend-view :global(.view-toggle.half) {
-    min-width: 0;
-    padding: 0 3px;
-    gap: 2px;
-    overflow: hidden;
-  }
-
-  .legend-view :global(.view-toggle.half .view-label) {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .legend-view :global(.view-toggle.half svg) {
-    width: 12px;
-    height: 12px;
-  }
-
   .legend-view :global(.layer-tones-icon) {
     fill: currentColor;
   }
 
   .legend-view :global(.stack-icon path),
   .legend-view :global(.diff-icon path),
-  .legend-view :global(.scheme-icon path),
   .legend-view :global(.combo-icon path),
   .legend-view :global(.combo-icon rect) {
     fill: none;

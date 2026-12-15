@@ -1,17 +1,10 @@
 import { normalizeParsedKeymap } from './keymap.js'
 import type {
   KeyBindingNode,
-  LayoutKey,
   ParsedKeymap,
   ZmkCombo,
   ZmkHoldTap
 } from './types.js'
-
-/** Shallow-clone each key so promote-absent edits do not mutate the load baseline. */
-export function cloneLayout(layout: LayoutKey[] | null | undefined): LayoutKey[] | null {
-  if (!layout) return null
-  return layout.map(key => ({ ...key }))
-}
 
 /** Deep clone plain ParsedKeymap (value+params only). Never structuredClone reactive graphs. */
 export function cloneSensorBinding(node: KeyBindingNode): KeyBindingNode {

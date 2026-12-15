@@ -2,7 +2,7 @@ import { diffKeymaps, type ParsedKeymap } from '@keymap-editor/keymap-core'
 import { formatKeymapSaveWarnings } from '../keymap-save-warnings.js'
 import { writeClipboardOriginalSource } from '../clipboard/session.js'
 import { extractErrorMessages } from './helpers'
-import { cloneLayout, cloneParsedKeymap } from './keymap-clone'
+import { cloneParsedKeymap } from './keymap-clone'
 import type { EditorState } from './state.svelte'
 import type { GithubMeta } from './types'
 
@@ -51,7 +51,6 @@ export function applyPublished(
   sentDraft?: ParsedKeymap | null
 ) {
   this.baselineKeymap = cloneParsedKeymap(reloaded)
-  if (this.layout) this.baselineLayout = cloneLayout(this.layout)
   const draftUnchanged =
     !sentDraft ||
     !this.draftKeymap ||

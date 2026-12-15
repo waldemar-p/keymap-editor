@@ -5,8 +5,6 @@ import {
   comboKeysIssue,
   comboKeysMessage,
   comboOverlapMessage,
-  isBlankLayerBinding,
-  promoteAbsentLayoutKey,
   LAYER_REF_CLEARED_NOTE,
   remapCombosAfterLayerDelete,
   remapConditionalLayersAfterDelete,
@@ -19,20 +17,9 @@ import {
   type ZmkConditionalLayer,
   type ZmkHoldTap
 } from '@keymap-editor/keymap-core'
-import { cloneLayout, cloneParsedKeymap, cloneSensorBinding } from './keymap-clone'
+import { cloneParsedKeymap, cloneSensorBinding } from './keymap-clone'
 import { HISTORY_LIMIT } from './types'
 import type { EditorState } from './state.svelte'
-
-/**
- * In scheme mode, a real binding on an absent slot promotes it to a
- * physical key for this session (clears `absent` on the live layout).
- */
-export function promoteAbsentKey(this: EditorState, keyIndex: number, binding: KeyBindingNode) {
-  if (!this.schemeMode || !this.layout) return
-  if (isBlankLayerBinding(binding)) return
-  const next = promoteAbsentLayoutKey(this.layout, keyIndex)
-  if (next !== this.layout) this.layout = next
-}
 
 export function isDirty(this: EditorState): boolean {
   return this._changes.length > 0
@@ -241,7 +228,6 @@ export function toggleComboMode(this: EditorState) {
   }
 
   this.comboMode = true
-  this.schemeMode = false
   this.comboNotice = null
   const combos = this.draftKeymap?.combos ?? []
   if (
@@ -340,15 +326,13 @@ export function redo(this: EditorState) {
 }
 
 /**
- * Drop unpublished ZMK edits: draft ← baseline, restore layout baseline
- * (scheme-mode promote-absent), clear step history + IndexedDB.
+ * Drop unpublished ZMK edits: draft ← baseline, clear step history + IndexedDB.
  * Unlike undo, this works after reload when the session stack is empty.
  * Host layout table edits are unchanged (not part of ZMK draft history).
  */
 export async function discardDraft(this: EditorState): Promise<boolean> {
   if (!this.baselineKeymap || !this.draftKeymap || !this.isDirty) return false
   this.draftKeymap = cloneParsedKeymap(this.baselineKeymap)
-  this.layout = cloneLayout(this.baselineLayout)
   this.layerView = clipShownLayers(this.layerView, this.draftKeymap.layers.length)
   this.clearHistory()
   this.saveNotice = null
