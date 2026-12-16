@@ -1,6 +1,18 @@
-import type { KeysymRejection, HostKeymapSnapshot, LayoutKey, ParsedKeymap } from '@keymap-editor/keymap-core'
+import type { HostLayout, KeysymRejection, HostKeymapSnapshot, LayoutKey, ParsedKeymap } from '@keymap-editor/keymap-core'
 import type { DemoHostLayoutSeed } from '../demo/host-seeds.js'
 import type { HostLanguageId } from '../host-layout-store'
+
+/** What Cancel needs to undo one host-edit session. */
+export type HostEditUndo = {
+  /** The Host lane was clean when the session began. */
+  delivered: boolean
+  /** Active layout id of each legend column at session start. */
+  profiles: Map<HostLanguageId, string>
+  /** By layout id: forked by this session, or its table before the first write. */
+  layouts: Map<string, { created: true } | { created: false; table: HostLayout; updatedAt: number }>
+  /** Settles when every write of the session has. */
+  pending: Promise<unknown>
+}
 
 export type HostSnapshotLoadError = 'unsupported_version' | 'invalid'
 

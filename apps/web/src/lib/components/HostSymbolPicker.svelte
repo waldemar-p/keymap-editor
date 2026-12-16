@@ -69,7 +69,7 @@
   $effect(() => {
     return pushEscapeHandler(() => {
       if (editor.hostEditSession) {
-        editor.endHostEditSession()
+        void editor.cancelHostEditSession()
         return
       }
       editor.closeHostSymbolCatalog()

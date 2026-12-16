@@ -6,7 +6,7 @@ import {
 } from '@keymap-editor/keymap-core'
 import { defaultHostEditTarget, stepHostEditTarget } from '../host-edit-cycle'
 import type { EditorState } from './state.svelte'
-import type { HostKeyLevelEditResult, HostSymbolEditTarget } from './types'
+import type { HostEditUndo, HostKeyLevelEditResult, HostSymbolEditTarget } from './types'
 
 export function armHostSymbolEdit(this: EditorState, target: HostSymbolEditTarget) {
   this.unicodeServiceConfirm = null
@@ -19,8 +19,17 @@ export function armHostSymbolEdit(this: EditorState, target: HostSymbolEditTarge
  * AltGr cycle cell (extras before base) so the catalog is ready to write.
  */
 export function beginHostEditSession(this: EditorState, keyIndex: number, layer: number, zmk?: string) {
+  // The click is dropped: a snapshot taken mid-restore would be half restored.
+  if (this.hostEditCancelling) return
   this.unicodeServiceConfirm = null
   this.hostEditSession = { keyIndex, layer }
+  // A re-click inside an open session keeps the session's undo record.
+  this._hostEditUndo ??= {
+    delivered: this.hostDeliverableFingerprint === this.hostDeliveredFingerprint,
+    profiles: new Map(this.hostLegend.columns.map(column => [column.language, column.layoutId] as const)),
+    layouts: new Map(),
+    pending: Promise.resolve()
+  }
   this.hostSymbolCatalogOpen = true
   if (zmk) {
     const target = defaultHostEditTarget(zmk, this.hostLegend)
@@ -30,12 +39,53 @@ export function beginHostEditSession(this: EditorState, keyIndex: number, layer:
   }
 }
 
-/** Close catalog + clear armed cell; caller unpins the decode card. */
+/** Keep the edits: close catalog + clear armed cell; caller unpins the decode card. */
 export function endHostEditSession(this: EditorState) {
+  this._hostEditUndo = null
   this.hostEditSession = null
   this.hostSymbolEditTarget = null
   this.hostSymbolCatalogOpen = false
   this.unicodeServiceConfirm = null
+}
+
+/** Close the session and undo it, see `_restoreHostEdit`. */
+export function cancelHostEditSession(this: EditorState): Promise<void> {
+  const undo = this._hostEditUndo
+  this.endHostEditSession()
+  if (!undo) return Promise.resolve()
+  const restoring = this._restoreHostEdit(undo).finally(() => {
+    this.hostEditCancelling = null
+  })
+  this.hostEditCancelling = restoring
+  return restoring
+}
+
+/**
+ * Wait for the session's writes, restore the tables it changed, delete the layouts it
+ * forked, then reselect each column's starting layout. Tables are browser-wide and
+ * restored even after a keyboard switch; only the reselect needs the current keyboard.
+ * The Host lane counts as delivered again only if it was clean at the start and
+ * everything was undone.
+ */
+export async function _restoreHostEdit(this: EditorState, undo: HostEditUndo): Promise<void> {
+  const generation = this._selectGeneration
+  await undo.pending
+  let undone = true
+  for (const [id, entry] of undo.layouts) {
+    if (entry.created) {
+      undone = (await this._deleteUserHostLayout(id)) && undone
+    } else {
+      const saved = await this._commitUserHostLayout(id, entry.table, entry.updatedAt)
+      undone = saved === 'saved' && undone
+    }
+  }
+  if (generation !== this._selectGeneration) return
+  for (const [language, start] of undo.profiles) {
+    await this.selectLanguageProfile(language, start)
+    if (generation !== this._selectGeneration) return
+    undone = this.activeProfileId(language) === start && undone
+  }
+  if (undo.delivered && undone) this.markHostDelivered()
 }
 
 export function closeHostSymbolCatalog(this: EditorState) {

@@ -150,7 +150,7 @@
     decode = null
     releaseLegendDecode(DICTIONARY_DECODE_KEY)
     if (editor.hostEditSession?.keyIndex === DICTIONARY_DECODE_KEY) {
-      editor.endHostEditSession()
+      void editor.cancelHostEditSession()
     }
   }
 
@@ -161,8 +161,9 @@
     releaseLegendDecode(DICTIONARY_DECODE_KEY)
   }
 
-  function endHostEditSession() {
-    editor.endHostEditSession()
+  function endHostEditSession(revert: boolean) {
+    if (revert) void editor.cancelHostEditSession()
+    else editor.endHostEditSession()
     unlockLegendDecode(DICTIONARY_DECODE_KEY)
     decode = null
     releaseLegendDecode(DICTIONARY_DECODE_KEY)
@@ -197,7 +198,7 @@
   }
 
   function openIndexHostEdit(hit: ComboIndexHit, target: EventTarget | null) {
-    if (!(target instanceof HTMLElement)) return
+    if (!(target instanceof HTMLElement) || editor.hostEditCancelling) return
     if (isLegendDecodeLocked() && lockedLegendDecodeKeyIndex() !== DICTIONARY_DECODE_KEY) {
       return
     }
@@ -296,7 +297,7 @@
       }
       event.preventDefault()
       event.stopPropagation()
-      endHostEditSession()
+      endHostEditSession(true)
     }
     window.addEventListener('pointerdown', onPointerDown, true)
     return () => window.removeEventListener('pointerdown', onPointerDown, true)

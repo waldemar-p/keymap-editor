@@ -39,6 +39,7 @@ import * as publishBridge from './publish-bridge'
 import * as selectKeyboardApi from './select-keyboard'
 import type {
   GithubMeta,
+  HostEditUndo,
   HostProfilePrompt,
   HostSymbolEditTarget,
   KeyboardSelectionSource,
@@ -158,9 +159,14 @@ export class EditorState {
   hostSymbolEditTarget = $state<HostSymbolEditTarget | null>(null)
   /**
    * Alt+click host-edit session on a composed row. Instant writes still go through
-   * setHostKeyLevel; this only locks the decode card until Accept/Cancel.
+   * setHostKeyLevel and persist at once; the session locks the decode card, and
+   * Cancel restores the layouts from `_hostEditUndo`.
    */
   hostEditSession = $state<{ keyIndex: number; layer: number } | null>(null)
+  /** Cancel snapshot of the open session; null outside a session. */
+  _hostEditUndo: HostEditUndo | null = null
+  /** Set while a Cancel restores; a new session cannot begin before it settles. */
+  hostEditCancelling: Promise<void> | null = null
   unicodeServiceConfirm = $state<UnicodeServiceConfirm | null>(null)
   saveNotice = $state<SaveNotice | null>(null)
 

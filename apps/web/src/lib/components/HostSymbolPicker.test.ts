@@ -417,6 +417,76 @@ describe('LegendDecodeCard host symbol catalog', () => {
     expect(editor.hostEditSession).toBeNull()
     expect(document.querySelector('.legend-decode')).toBeNull()
   })
+
+  describe('ending a session after a pick', () => {
+    // First pick forks the system layout, so the original glyph is on the system id.
+    const systemId = () => primarySystemLayoutId('en')!
+    const glyphOnActive = () =>
+      hostLayout(editor.activeProfileId('en'))?.byZmk.get('A')?.keysyms[0]
+
+    async function pickB() {
+      openKey('A')
+      await editor.selectLanguageProfile('en', systemId())
+      flushSync()
+      openDecodeCell('Edit English tap')
+      const glyph = catalog()?.querySelector('button.glyph[aria-label="b b"]')
+      ;(glyph as HTMLButtonElement).click()
+      flushSync()
+      await vi.waitFor(() => expect(glyphOnActive()).toBe('b'))
+    }
+
+    async function expectRestored() {
+      await vi.waitFor(() => expect(editor.activeProfileId('en')).toBe(systemId()))
+      expect(glyphOnActive()).toBe('a')
+      expect(editor.userLayouts).toEqual([])
+    }
+
+    it('restores the layout on Escape', async () => {
+      await pickB()
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      )
+      flushSync()
+      await expectRestored()
+    })
+
+    it('restores the layout on the Cancel button', async () => {
+      await pickB()
+      document
+        .querySelector('[data-host-cancel]')
+        ?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      flushSync()
+      await expectRestored()
+    })
+
+    it('restores the layout on a click outside the card', async () => {
+      await pickB()
+      window.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }))
+      flushSync()
+      await expectRestored()
+    })
+
+    it('keeps the pick on Enter and on the Accept button', async () => {
+      await pickB()
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+      )
+      flushSync()
+      expect(editor.hostEditSession).toBeNull()
+      expect(editor.hostEditCancelling).toBeNull()
+
+      openDecodeCell('Edit English tap')
+      expect(editor.hostEditSession).not.toBeNull()
+      document
+        .querySelector('[data-host-accept]')
+        ?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      flushSync()
+      expect(editor.hostEditSession).toBeNull()
+      expect(editor.hostEditCancelling).toBeNull()
+      expect(glyphOnActive()).toBe('b')
+      expect(editor.userLayouts).toHaveLength(1)
+    })
+  })
 })
 
 describe('placePickerClearOf', () => {

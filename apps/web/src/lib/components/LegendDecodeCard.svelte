@@ -27,7 +27,8 @@
     /** Override the peek hint (dictionary halves are combo, not a matrix row). */
     modeHint?: string
     onArmCell?: (language: HostLanguageId, level: number) => void
-    onEndSession?: () => void
+    /** `revert` is true for Cancel and Escape, false for Accept and Enter. */
+    onEndSession?: (revert: boolean) => void
   }
 
   let {
@@ -152,12 +153,12 @@
         }
         event.preventDefault()
         event.stopImmediatePropagation()
-        onEndSession?.()
+        onEndSession?.(false)
       }
     }
     window.addEventListener('keydown', onKey, true)
     const popEscape = pushEscapeHandler(() => {
-      onEndSession?.()
+      onEndSession?.(true)
     })
     return () => {
       window.removeEventListener('keydown', onKey, true)
@@ -174,7 +175,7 @@
       const target = event.target
       if (!(target instanceof Element)) return
       if (target.closest('[data-host-accept], [data-host-cancel]')) {
-        onEndSession?.()
+        onEndSession?.(!!target.closest('[data-host-cancel]'))
         return
       }
       if (target.closest('[data-unicode-override]')) {

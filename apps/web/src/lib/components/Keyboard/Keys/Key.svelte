@@ -196,7 +196,7 @@
     decode = null
     releaseLegendDecode(keyIndex)
     if (editor.hostEditSession?.keyIndex === keyIndex) {
-      editor.endHostEditSession()
+      void editor.cancelHostEditSession()
     }
   }
 
@@ -204,8 +204,9 @@
     if (editor.legendHover?.kind === 'layer') editor.setLegendHover(null)
   }
 
-  function endHostEditSession() {
-    editor.endHostEditSession()
+  function endHostEditSession(revert: boolean) {
+    if (revert) void editor.cancelHostEditSession()
+    else editor.endHostEditSession()
     unlockLegendDecode(keyIndex)
     decode = null
     releaseLegendDecode(keyIndex)
@@ -244,6 +245,7 @@
     // Alt+click: only entry into host-layout edit (locked card + catalog).
     if (event.altKey) {
       event.preventDefault()
+      if (editor.hostEditCancelling) return
       const binding = session.bindingForLayer(fromLayer)
       if (!bindingHasHostEdit(binding)) return
       openDecode(fromLayer, event.currentTarget)
@@ -308,7 +310,7 @@
       }
       event.preventDefault()
       event.stopPropagation()
-      endHostEditSession()
+      endHostEditSession(true)
     }
     window.addEventListener('pointerdown', onPointerDown, true)
     return () => {

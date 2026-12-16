@@ -3,7 +3,7 @@
     type="button"
     class="session-accept"
     data-host-accept
-    title="Enter"
+    title="Keep the edits (Enter)"
   >
     Accept <kbd>Enter</kbd>
   </button>
@@ -11,7 +11,7 @@
     type="button"
     class="session-cancel"
     data-host-cancel
-    title="Edits are already saved — Escape only closes the session"
+    title="Restore the host layout as it was when this session started (Esc)"
   >
     Cancel <kbd>Esc</kbd>
   </button>

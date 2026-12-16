@@ -228,6 +228,7 @@ export function toggleChangesView(this: EditorState) {
     this.changesView = false
     return
   }
+  if (this.hostEditSession) void this.cancelHostEditSession()
   if (!this.tryExitComboMode()) return
   this.changesView = true
 }

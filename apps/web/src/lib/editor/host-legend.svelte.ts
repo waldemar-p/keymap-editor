@@ -68,7 +68,7 @@ import {
 import { draftIdentityKey } from '../draft-storage'
 import { pairedImportNames } from './helpers'
 import type { EditorState } from './state.svelte'
-import type { HostKeyLevelEditResult } from './types'
+import type { HostEditUndo, HostKeyLevelEditResult } from './types'
 
 /** Restore user layouts into the registry. The legend view loads with the keymap. */
 export async function restoreHostProfiles(this: EditorState) {
@@ -152,18 +152,20 @@ export function _noteHostLayoutSaveFailed(this: EditorState) {
   this.saveNotice = { kind: 'error', messages: [HOST_LAYOUT_SAVE_FAIL_NOTE] }
 }
 
-/** Run an IndexedDB host write; on failure, notify and do not throw. */
+/** Run an IndexedDB host write; on failure, notify and do not throw. Returns whether it succeeded. */
 export async function _persistHostLayoutWrite(
   this: EditorState,
   write: () => Promise<void>
-): Promise<void> {
+): Promise<boolean> {
   try {
     await write()
+    return true
   } catch (err) {
     if (import.meta.env.DEV) {
       console.warn('Failed to save host layout in IndexedDB', err)
     }
     this._noteHostLayoutSaveFailed()
+    return false
   }
 }
 
@@ -426,30 +428,60 @@ export async function setHostKeyLevel(this: EditorState,
   if (!parsed.ok) {
     return { ok: false, reason: 'rejected', detail: parsed.reason }
   }
+  const undo = this._hostEditUndo
+  const before = this.activeProfileId(language)
+  const profile = this.userLayouts.find(item => item.id === before)
+  const table = hostLayout(before)
+  if (undo && profile && table && !undo.layouts.has(before)) {
+    // Recorded before the first await so a quick second pick sees the original.
+    undo.layouts.set(before, { created: false, table, updatedAt: profile.updatedAt })
+  }
+  const write = this._writeHostKeyLevel(language, zmk, level, parsed.keysym, before, undo)
+  if (undo) undo.pending = Promise.all([undo.pending, write.catch(() => {})])
+  return write
+}
+
+/** `before` is the column's layout when the pick began; another id means the write forked a copy. */
+export async function _writeHostKeyLevel(
+  this: EditorState,
+  language: HostLanguageId,
+  zmk: string,
+  level: number,
+  keysym: string,
+  before: string,
+  undo: HostEditUndo | null
+): Promise<HostKeyLevelEditResult> {
   const layoutId = await this.ensureEditableUserHostLayout(language)
+  // Overrides the entry a quick second pick made for the fork while it was still unwritten.
+  if (undo && layoutId !== before) undo.layouts.set(layoutId, { created: true })
   const current = hostLayout(layoutId)
   if (!current) return { ok: false, reason: 'missing-layout' }
-  const next = withHostKey(current, zmk, level, parsed.keysym)
+  const next = withHostKey(current, zmk, level, keysym)
   if (!next) return { ok: false, reason: 'unknown-key' }
-  if (!(await this._commitUserHostLayout(layoutId, next))) {
+  if ((await this._commitUserHostLayout(layoutId, next)) === 'missing') {
     return { ok: false, reason: 'missing-layout' }
   }
   return {
     ok: true,
-    keysym: parsed.keysym,
+    keysym,
     layoutId,
-    dropsFromCompose: level === 0 && keysymToGlyph(parsed.keysym) == null
+    dropsFromCompose: level === 0 && keysymToGlyph(keysym) == null
   }
 }
 
-export async function _commitUserHostLayout(this: EditorState, layoutId: string, layout: HostLayout): Promise<boolean> {
+export async function _commitUserHostLayout(
+  this: EditorState,
+  layoutId: string,
+  layout: HostLayout,
+  updatedAt: number = Date.now()
+): Promise<'saved' | 'unsaved' | 'missing'> {
   const profile = this.userLayouts.find(item => item.id === layoutId)
-  if (!profile) return false
-  const updated: UserHostLayout = { ...profile, updatedAt: Date.now() }
+  if (!profile) return 'missing'
+  const updated: UserHostLayout = { ...profile, updatedAt }
   this._registerUserLayout({ ...updated, layout })
   this.userLayouts = this.userLayouts.map(item => (item.id === updated.id ? updated : item))
-  await this._persistHostLayoutWrite(() => saveUserHostLayout({ ...updated, layout }))
-  return true
+  const saved = await this._persistHostLayoutWrite(() => saveUserHostLayout({ ...updated, layout }))
+  return saved ? 'saved' : 'unsaved'
 }
 
 /**
@@ -478,15 +510,15 @@ export function profilesForLanguage(this: EditorState, language: HostLanguageId)
  * Apply a language-column change immediately.
  * Builtin system picks do not ask for a name.
  */
-export function commitHostMap(
+export async function commitHostMap(
   this: EditorState,
   next: HostLegendView,
   settingId?: string | null,
   generation: number = this._selectGeneration
 ): Promise<void> {
-  if (generation !== this._selectGeneration) return Promise.resolve()
+  if (generation !== this._selectGeneration) return
   this.hostLegend = { ...next }
-  return this._persistHostLayoutWrite(() => this._persistHostLegend(settingId, generation))
+  await this._persistHostLayoutWrite(() => this._persistHostLegend(settingId, generation))
 }
 
 export function selectLanguageProfile(
@@ -764,15 +796,20 @@ export async function deleteActiveHostProfile(this: EditorState): Promise<void> 
   if (!existed) return
   const generation = this._selectGeneration
   const settingId = this._hostLegendSettingId()
-  this.userLayouts = this.userLayouts.filter(layout => layout.id !== id)
   this.hostProfilePrompt = null
-  unregisterHostLayout(id)
-  await this._persistHostLayoutWrite(() => deleteUserHostLayout(id))
+  await this._deleteUserHostLayout(id)
   if (generation !== this._selectGeneration) return
   if (this.activeProfileId(language) === id) {
     const primary = primarySystemLayoutId(language)
     if (primary) await this.selectLanguageProfile(language, primary, settingId, generation)
   }
+}
+
+/** Drop a user layout from the list, the registry and IndexedDB. */
+export function _deleteUserHostLayout(this: EditorState, id: string): Promise<boolean> {
+  this.userLayouts = this.userLayouts.filter(layout => layout.id !== id)
+  unregisterHostLayout(id)
+  return this._persistHostLayoutWrite(() => deleteUserHostLayout(id))
 }
 
 export function cancelHostProfilePrompt(this: EditorState) {
