@@ -48,11 +48,15 @@ Status: done
 
 ### S-44 Cancel reverts a host edit session
 Accept and Cancel in `DecodeSessionBar.svelte` both keep the glyph picks, because each pick is saved at once and undo does not cover host edits. Cancel (and Escape) restores the host layout as it was when the session started; Accept keeps the edits.
-- [ ] After picking a glyph, Cancel shows the old glyph again and a reload still shows the old one
-- [ ] After picking a glyph, Accept keeps it across a reload
-- [ ] Cancel's tooltip says it reverts
-- [ ] Opening the Changes view during a host edit session ends the session the way Cancel does
+- [x] After picking a glyph, Cancel shows the old glyph again and a reload still shows the old one
+- [x] After picking a glyph, Accept keeps it across a reload
+- [x] Cancel's tooltip says it reverts
+- [x] Opening the Changes view during a host edit session ends the session the way Cancel does
 Depends on: S-42
+Decision: Cancel, Escape, a click outside the card and opening the Changes view revert; Accept and Enter keep; a keyboard switch and logout keep. A copy forked from a system layout during the session is deleted on Cancel.
+Note: the undo record is kept per layout id (created by the session, or the table it held before) plus each language's layout at session start; Cancel restores the tables, deletes only the copies the session made, and reselects the starting layouts. A keyboard switch by mouse never keeps edits in practice, because the click on the source menu reverts the session first. A reload or closed tab keeps the edits.
+Open: renaming, deleting, importing or copying a profile while a session is open is not undone (disabling the profile menu during a session is the simpler fix). After a keyboard switch during a cancel, the old keyboard's saved legend still names the deleted copy, so it shows the unknown-layout note on its next load. The "Created copy" note can stay after Cancel. Enter on a focused control outside the card still accepts. The e2e suite was not run; `e2e/demo.spec.ts` now accepts its pick before switching demo.
+Status: done
 
 ### S-45 Write & build in one click
 Build firmware in `LocalFirmwareBuild.svelte` is disabled while edits are unsaved. With unsaved edits the button reads "Write & build", writes the files, then starts the build; the "Write files first" hint goes.
