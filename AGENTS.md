@@ -42,6 +42,10 @@ Conventional Commits: `type(scope): description`, in English, one intent per com
 - Put **Show empty row** or blank-top-row auto-hide back; default view hides only `absent` slots.
 - Put **Stack** or **Differences** back in the Host lane. They sit on the assembly line, left of the remembered chips.
 
+## Plans
+
+- skip: plan/key-capture.md
+
 ## Docs map
 
 - Vision: `docs/TARGET_SYSTEM.md` (key editor, host-layout registry, composed legends)

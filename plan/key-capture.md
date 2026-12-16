@@ -2,6 +2,8 @@
 
 A **Capture** toggle in the editor: while it is on, each key press on the connected keyboard highlights the key on the board, the layer it belongs to and the function it sends.
 
+Deferred: set aside for now; `AGENTS.md` lists this plan under `skip:` until it is picked up again.
+
 ## Phase 0: open questions
 
 ### S-37 Decide how key presses reach the editor
@@ -9,10 +11,11 @@ The browser sees only what the keyboard sends to the host: keycodes and modifier
 - Option A, browser only: map each `keydown` back to the keys whose binding sends that keycode and highlight every match. No firmware change; ambiguous when one keycode sits on several keys or layers; keys the OS swallows (e.g. Super) never arrive.
 - Option B, firmware module: a ZMK module reports active layers and pressed key positions over raw HID, and the editor reads them with WebHID (Chromium-based browsers only). Exact, including layer keys; needs S-38 first. A raw HID module for ZMK exists (`zzeneg/zmk-raw-hid`, USB and Bluetooth), but its README covers only host-to-keyboard data.
 - Also decide: while capture is on, does the page swallow key presses so typing cannot edit anything?
-- [ ] Decision recorded: A, B, or A first and B later
-- [ ] Decision recorded: swallow key presses during capture or not
+- [x] Decision recorded: A, B, or A first and B later
+- [x] Decision recorded: swallow key presses during capture or not
 Depends on: none
 Kind: decision
+Decided: option A, browser only. While capture is on, the page swallows key presses; a click on the toggle turns capture off, since Escape may be a key to capture.
 
 ### S-38 Check whether a ZMK module can report layers and key positions
 Find out whether a module can send layer-state and position events to the host over raw HID on the ZMK version this keyboard builds (`v0.3` in `config/west.yml`), over USB and Bluetooth, and what it costs in flash, RAM and battery.
