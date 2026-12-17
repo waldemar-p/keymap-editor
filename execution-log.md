@@ -14,3 +14,8 @@
 | plan/ui-usability.md | S-43 | Changes view | ✅ | 2026-12-15 |
 | plan/ui-usability.md | S-44 | Cancel reverts a host edit session | ✅ | 2026-12-16 |
 | plan/key-capture.md | S-37 | Decide how key presses reach the editor | ✅ | 2026-12-16 |
+| plan/ui-usability.md | S-45 | Write & build in one click | ✅ | 2026-12-17 |
+| plan/ui-usability.md | S-46 | Reorder the ZMK lane | ✅ | 2026-12-17 |
+| plan/ui-usability.md | S-47 | Glyphs / Codes toggle on layer row 0 | ✅ | 2026-12-17 |
+| plan/ui-usability.md | S-48 | Clear combo panel labels | ✅ | 2026-12-17 |
+| plan/ui-usability.md | S-49 | Remove Export xkb from the profile menu | ✅ | 2026-12-17 |

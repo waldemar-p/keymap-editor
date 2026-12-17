@@ -60,31 +60,41 @@ Status: done
 
 ### S-45 Write & build in one click
 Build firmware in `LocalFirmwareBuild.svelte` is disabled while edits are unsaved. With unsaved edits the button reads "Write & build", writes the files, then starts the build; the "Write files first" hint goes.
-- [ ] With unsaved edits, one click writes the files and starts the build
-- [ ] A failed write does not start the build and shows the write error
+- [x] With unsaved edits, one click writes the files and starts the build
+- [x] A failed write does not start the build and shows the write error
 Depends on: S-42
+Decision: the build starts only when the write and the reload after it succeed; a write error shows in the existing save notice.
+Status: done
 
 ### S-46 Reorder the ZMK lane
 Order the ZMK lane in `App.svelte` as Source · Draft · Undo · Redo · Discard · Write files · Build firmware, and update the lane description in `docs/TARGET_SYSTEM.md`.
-- [ ] The lane shows the controls in that order
-- [ ] `README.md` and `docs/TARGET_SYSTEM.md` say the "Changed" chip opens the Changes view
+- [x] The lane shows the controls in that order
+- [x] `README.md` and `docs/TARGET_SYSTEM.md` say the "Changed" chip opens the Changes view
 Depends on: S-42
+Decision: Discard sits in its own group after Undo and Redo, shown under the same condition as before; the ZMK status chip now comes after Source, so it no longer lines up with the Host chip. ADR 0004's lane sentence is updated too.
+Status: done
 
 ### S-47 Glyphs / Codes toggle on layer row 0
 The eye on layer row 0 in `HostLegendLayerRow.svelte` switches host glyphs and raw ZMK codes, while on other rows it shows or hides the layer. Row 0 gets a labelled "Glyphs / Codes" toggle instead.
-- [ ] Row 0 shows the labelled toggle and no eye; other rows keep the eye
-- [ ] The toggle is hidden or inert while the Changes view is open, like the other legend controls
+- [x] Row 0 shows the labelled toggle and no eye; other rows keep the eye
+- [x] The toggle is hidden or inert while the Changes view is open, like the other legend controls
 Depends on: S-42
+Decision: a segmented Glyphs / Codes button pair with `aria-pressed`; the coach tour's eye step now points at row 1.
+Status: done
 
 ### S-48 Clear combo panel labels
 In `ComboPanel.svelte` and `ComboTimeoutControls.svelte`: the slow-release checkbox reads "Hold until all keys released", the timeout presets read Fast / Normal / Slow / Default, and "Id · {id}" reads "Id".
-- [ ] The panel shows the new labels and no "Norm" or "Def"
+- [x] The panel shows the new labels and no "Norm" or "Def"
 Depends on: S-42
+Decision: the "def" tag after the timeout value reads "default" too; the props row wraps to fit the longer labels.
+Status: done
 
 ### S-49 Remove Export xkb from the profile menu
 The per-profile "Export xkb" in `HostProfileMenu.svelte` repeats the Linux install dialog in the Host lane. Remove the button and its docs mentions; the install dialog stays.
-- [ ] The profile menu has no Export xkb; the Linux install dialog still exports
+- [x] The profile menu has no Export xkb; the Linux install dialog still exports
 Depends on: S-42
+Decision: `AGENTS.md` and ADR 0004 no longer name Export xkb; `exportUserHostLayoutXkb` stays, since the install dialog uses it.
+Status: done
 
 ### S-50 Hide Stack below 3 host languages
 Stack in `HostLegendView.svelte` stays disabled until 3 host languages exist. Hide it below 3 and update the "Stack stays pale" line in `docs/TARGET_SYSTEM.md`.
