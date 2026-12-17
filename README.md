@@ -75,6 +75,16 @@ Vision and contracts: [docs/TARGET_SYSTEM.md](docs/TARGET_SYSTEM.md).
 
 ## Run locally
 
+With Docker only (no Node on the host), against a cloned `zmk-config`:
+
+```bash
+ZMK_CONFIG_DIR=/path/to/your/zmk-config docker compose -f compose.local.yml up --build -d
+```
+
+Open `http://127.0.0.1:8080`. The folder in `ZMK_CONFIG_DIR` (default `./zmk-config`) must exist, or the container does not start. Stop it with `docker compose -f compose.local.yml down`.
+
+With Node 20+ and pnpm:
+
 ```bash
 pnpm install
 pnpm dev

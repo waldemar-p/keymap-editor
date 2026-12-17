@@ -2,6 +2,8 @@
 
 This tool helps edit keymap files in repositories already cloned onto your computer.
 
+Only Docker on the host, no Node? Skip to [Docker (no Node on the host)](#docker-no-node-on-the-host).
+
 ## Setup
 
 1. Clone this repo and open the new directory in a terminal.
