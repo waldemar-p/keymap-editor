@@ -39,7 +39,7 @@
     <span class="timeout-label">
       Timeout <strong>{timeoutMs}ms</strong>
       {#if !timeoutIsCustom}
-        <span class="timeout-default">def</span>
+        <span class="timeout-default">default</span>
       {/if}
     </span>
     <div class="timeout-presets">
@@ -58,7 +58,7 @@
         onclick={() => onTimeoutMs(50)}
         title="Firmware default when unmarked"
       >
-        Norm
+        Normal
       </button>
       <button
         type="button"
@@ -75,7 +75,7 @@
           onclick={onClearTimeout}
           title="Omit timeout-ms"
         >
-          Def
+          Default
         </button>
       {/if}
     </div>

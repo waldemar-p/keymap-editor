@@ -95,6 +95,36 @@ describe('ComboPanel', () => {
     ).toBeNull()
   })
 
+  it('spells out the timeout presets, the default tag and the Id and release labels', () => {
+    mountPanel()
+    const texts = () =>
+      [...target.querySelectorAll('.combo-timeout button, .combo-timeout span')].map(el =>
+        el.textContent?.trim()
+      )
+    expect(target.querySelector('.timeout-default')?.textContent).toBe('default')
+
+    const fast = [...target.querySelectorAll('.timeout-presets .combo-btn')].find(
+      el => el.textContent?.trim() === 'Fast'
+    )
+    if (!(fast instanceof HTMLButtonElement)) throw new Error('missing Fast')
+    fast.click()
+    flushSync()
+    expect(editor.draftKeymap?.combos?.[0]?.timeoutMs).toBe(30)
+
+    const presets = [...target.querySelectorAll('.timeout-presets .combo-btn')]
+      .map(el => el.textContent?.trim())
+      .slice(0, 4)
+    expect(presets).toEqual(['Fast', 'Normal', 'Slow', 'Default'])
+    expect(texts()).not.toContain('Norm')
+    expect(texts()).not.toContain('Def')
+    expect(texts()).not.toContain('def')
+
+    expect(target.querySelector('.props-top .field-label')?.textContent?.trim()).toBe('Id')
+    expect(target.querySelector('.slow-compact')?.textContent?.trim()).toBe(
+      'Hold until all keys released'
+    )
+  })
+
   it('marks both rows when two combos share keys and clears after the layers split', () => {
     const keymap = {
       layers: [

@@ -266,7 +266,7 @@
       <div class="props-top">
         <label class="combo-field grow">
           <span class="field-label" title="Settings apply to this combo only">
-            Id · {active.id}
+            Id
           </span>
           <input
             type="text"
@@ -282,7 +282,7 @@
             onchange={event =>
               setSlowRelease((event.currentTarget as HTMLInputElement).checked)}
           />
-          Slow
+          Hold until all keys released
         </label>
       </div>
 
@@ -429,6 +429,7 @@
 
   .props-top {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-end;
     gap: 6px;
   }
@@ -503,7 +504,6 @@
     margin: 0 0 1px;
     font-size: 0.9em;
     cursor: pointer;
-    white-space: nowrap;
   }
 
   .combo-actions {
