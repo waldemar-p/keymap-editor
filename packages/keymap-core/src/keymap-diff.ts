@@ -217,7 +217,8 @@ function movedLayers(pairs: Array<[number, number]>): Set<number> {
  * Structural diff of draft vs baseline using encoded bind strings,
  * so equivalent trees do not report false dirty.
  * Layers pair by name, the rest by position; rename, binding and encoder
- * changes carry the draft's layer index, `layer_remove` the baseline's.
+ * changes carry the draft's layer index, `layer_remove` and the encoder
+ * changes of a removed layer the baseline's.
  */
 export function diffKeymaps(
   baseline: ParsedKeymap,
@@ -349,11 +350,21 @@ function addedRemovedOrChanged(
   return `${label}: ${change.before} → ${change.after}`
 }
 
+/** An encoded binding as the changes list shows it. */
+export function bindingText(encoded: string): string {
+  return encoded || '(empty)'
+}
+
+/** `before → after` of one binding change. */
+export function bindingChangeText(before: string, after: string): string {
+  return `${bindingText(before)} → ${bindingText(after)}`
+}
+
 /** One-line description of a single change for the changes list. */
 export function formatKeymapChange(change: KeymapChange): string {
   switch (change.type) {
     case 'binding':
-      return `L${change.layer} key ${change.index}: ${change.before || '(empty)'} → ${change.after || '(empty)'}`
+      return `L${change.layer} key ${change.index}: ${bindingChangeText(change.before, change.after)}`
     case 'layer_rename':
       return `Layer ${change.layer} renamed: ${change.before} → ${change.after}`
     case 'layer_add':
@@ -372,7 +383,7 @@ export function formatKeymapChange(change: KeymapChange): string {
       }
       return `Hold-tap ${change.id}: ${describeHoldTapChange(change.before, change.after)}`
     case 'sensor':
-      return `Layer ${change.layer} encoder ${change.index}: ${change.before || '(empty)'} → ${change.after || '(empty)'}`
+      return `Layer ${change.layer} encoder ${change.index}: ${bindingChangeText(change.before, change.after)}`
   }
 }
 

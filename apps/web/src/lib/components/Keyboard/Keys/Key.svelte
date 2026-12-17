@@ -7,6 +7,8 @@
     hostKeyByZmk,
     isBlankLayerBinding,
     isComplex,
+    bindingChangeText,
+    bindingText,
     blankRowMark,
     layerRowAriaLabel,
     stripKcPrefix,
@@ -428,9 +430,7 @@
       {@const marks = slotAlign(row.binding)}
       {@const occupied = occupiedLayers.has(row.layer)}
       {@const changed = changesOn ? change(row.layer) : undefined}
-      {@const changeText = changed
-        ? `${changed.before || '(empty)'} → ${changed.after || '(empty)'}`
-        : undefined}
+      {@const changeText = changed ? bindingChangeText(changed.before, changed.after) : undefined}
       <button
         type="button"
         class="layer-slot"
@@ -457,8 +457,8 @@
       >
         {#if changed}
           <span class="change-pair">
-            <s class="change-before">{changed.before || '(empty)'}</s>
-            <span class="change-after">{changed.after || '(empty)'}</span>
+            <s class="change-before">{bindingText(changed.before)}</s>
+            <span class="change-after">{bindingText(changed.after)}</span>
           </span>
         {:else if row.blank}
           <span class="layer-empty" aria-hidden="true">{blankRowMark(row.binding)}</span>

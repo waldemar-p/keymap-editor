@@ -13,7 +13,7 @@
     label: string
     title: string
     class?: string
-    /** Makes the chip a toggle button; `title` is then replaced by the button hint. */
+    /** Makes the chip a toggle button; `title` is then its hint. */
     onclick?: () => void
     active?: boolean
   } = $props()
@@ -27,7 +27,7 @@
     class:clean={!dirty}
     aria-live="polite"
     aria-pressed={active}
-    title="Show changed keys"
+    {title}
     {onclick}
   >
     <span class="status-dot" aria-hidden="true"></span>

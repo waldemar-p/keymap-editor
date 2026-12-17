@@ -6,6 +6,8 @@ export * from './keymap-clone.js'
 export * from './keyboard-bundle.js'
 export type { KeymapChange, KeymapChangesView } from './keymap-diff.js'
 export {
+  bindingChangeText,
+  bindingText,
   diffKeymaps,
   formatKeymapChange,
   keymapChangesView,

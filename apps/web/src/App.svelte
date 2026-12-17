@@ -36,6 +36,10 @@
     }
   })
 
+  /** The status chip and Discard draft show together. */
+  const showDraftControls = $derived(
+    !!editor.draftKeymap && (editor.isPublishDirty || editor.source !== 'demo')
+  )
   let buildRefresh = $state(0)
   let topEl: HTMLDivElement | undefined = $state()
   /** Tools sit under the pipelines when they no longer fit beside them. */
@@ -188,7 +192,7 @@
             />
           </div>
 
-          {#if editor.draftKeymap && (editor.isPublishDirty || editor.source !== 'demo')}
+          {#if showDraftControls}
             <div class="chrome-group chrome-draft">
               <ChromeStatus
                 class="publish-status{!editor.isDirty && editor.isHostRepoDirty
@@ -202,7 +206,7 @@
                   : editor.source === 'clipboard'
                     ? 'Ready'
                     : 'Saved'}
-                title={editor.statusText}
+                title={editor.isDirty ? 'Show changed keys' : editor.statusText}
                 onclick={editor.isDirty ? () => editor.toggleChangesView() : undefined}
                 active={editor.changesViewOn}
               />
@@ -240,7 +244,7 @@
             </div>
           {/if}
 
-          {#if editor.draftKeymap && (editor.isPublishDirty || editor.source !== 'demo')}
+          {#if showDraftControls}
             <div class="chrome-group chrome-discard">
               <Button
                 variant="danger"
