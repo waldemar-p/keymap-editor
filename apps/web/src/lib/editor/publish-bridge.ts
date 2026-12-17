@@ -58,6 +58,7 @@ export function applyPublished(
   if (draftUnchanged) {
     this.draftKeymap = cloneParsedKeymap(this.baselineKeymap)
     this.clearHistory()
+    this.changesView = false
     void this.clearPersistedDraft()
   }
   const warnings = formatKeymapSaveWarnings(
@@ -75,6 +76,7 @@ export function applyClipboardCopied(this: EditorState, reloaded: ParsedKeymap, 
   this.baselineKeymap = baseline
   this.draftKeymap = cloneParsedKeymap(baseline)
   this.clearHistory()
+  this.changesView = false
   this.saveNotice = null
   const identity = this.currentDraftIdentity()
   if (identity && this.clipboardOriginalSource) {

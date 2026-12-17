@@ -92,6 +92,19 @@ describe('Changes view on the board', () => {
     expect(target.querySelector('.change-pair')).toBeNull()
   })
 
+  it('turns the view off when the draft is discarded or written', async () => {
+    editor.toggleChangesView()
+    await editor.discardDraft()
+    expect(editor.changesView).toBe(false)
+
+    const next = threeLayers()
+    next.layers[2][0] = kp('Z')
+    editor.updateKeymap(next)
+    editor.toggleChangesView()
+    editor.applyPublished(next, undefined, next)
+    expect(editor.changesView).toBe(false)
+  })
+
   it('stays closed when an edit or redo makes the keymap dirty again', () => {
     editor.toggleChangesView()
     editor.undo()

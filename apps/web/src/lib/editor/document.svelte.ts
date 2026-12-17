@@ -350,6 +350,7 @@ export async function discardDraft(this: EditorState): Promise<boolean> {
   this.draftKeymap = cloneParsedKeymap(this.baselineKeymap)
   this.layerView = clipShownLayers(this.layerView, this.draftKeymap.layers.length)
   this.clearHistory()
+  this.changesView = false
   this.saveNotice = null
   await this.clearPersistedDraft()
   return true
