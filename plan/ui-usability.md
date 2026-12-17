@@ -98,7 +98,7 @@ Status: done
 
 ### S-50 Hide Stack below 3 host languages
 Stack in `HostLegendView.svelte` stays disabled until 3 host languages exist. Hide it below 3 and update the "Stack stays pale" line in `docs/TARGET_SYSTEM.md`.
-- [ ] With 2 languages Stack is not shown; with 3 it shows and works
+- [x] With 2 languages Stack is not shown; with 3 it shows and works
 Depends on: S-42
 
 ### S-51 Show whether the firmware build matches the saved files
@@ -110,7 +110,7 @@ Depends on: S-43
 
 ### S-52 Match layers by name in the keymap diff
 `diffKeymaps` in `keymap-core` compares layers by position, so deleting a middle layer shows in the Changes view as a rename plus a removal, with every key of the later layers rebound. Match layers by name first, then pair the unmatched ones by position, so a renamed layer still counts as a rename. Binding changes and the per-layer counts use the draft's layer index.
-- [ ] Deleting Nav from Base / Nav / Sym lists only "Layer 1 removed: Nav" and marks no key as changed
-- [ ] Adding a layer in the middle lists only the added layer
-- [ ] Renaming a layer still lists one rename
+- [x] Deleting Nav from Base / Nav / Sym lists only "Layer 1 removed: Nav" and marks no key as changed
+- [x] Adding a layer in the middle lists only the added layer
+- [x] Renaming a layer still lists one rename
 Depends on: S-43

@@ -19,3 +19,5 @@
 | plan/ui-usability.md | S-47 | Glyphs / Codes toggle on layer row 0 | ✅ | 2026-12-17 |
 | plan/ui-usability.md | S-48 | Clear combo panel labels | ✅ | 2026-12-17 |
 | plan/ui-usability.md | S-49 | Remove Export xkb from the profile menu | ✅ | 2026-12-17 |
+| plan/ui-usability.md | S-50 | Hide Stack below 3 host languages | ✅ | 2026-12-17 |
+| plan/ui-usability.md | S-52 | Match layers by name in the keymap diff | ✅ | 2026-12-17 |
