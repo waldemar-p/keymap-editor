@@ -114,18 +114,23 @@ const RUNNER_TIMEOUT_MS = 5000
 /** Forward to the firmware build server; only its own answers (200, 202, 409) pass through. */
 async function proxyFirmwareRunner(c: Context, method: 'GET' | 'POST', runnerPath: string) {
   if (!config.ENABLE_LOCAL || !config.FIRMWARE_RUNNER_URL) return c.body(null, 404)
+  let res: Response
   try {
-    const res = await fetch(new URL(runnerPath, config.FIRMWARE_RUNNER_URL), {
+    res = await fetch(new URL(runnerPath, config.FIRMWARE_RUNNER_URL), {
       method,
       signal: AbortSignal.timeout(RUNNER_TIMEOUT_MS)
     })
-    if (res.status !== 200 && res.status !== 202 && res.status !== 409) {
-      return c.json({ error: 'runner_failed' }, 502)
-    }
-    return c.json(await res.json(), res.status as 200 | 202 | 409)
   } catch (err) {
     console.error(err)
     return c.json({ error: 'runner_unreachable' }, 502)
+  }
+  if (res.status !== 200 && res.status !== 202 && res.status !== 409) {
+    return c.json({ error: 'runner_failed' }, 502)
+  }
+  try {
+    return c.json(await res.json(), res.status as 200 | 202 | 409)
+  } catch {
+    return c.json({ error: 'runner_failed' }, 502)
   }
 }
 

@@ -337,6 +337,13 @@ describe('firmware build routes', () => {
     expect(await res.json()).toEqual({ error: 'runner_failed' })
   })
 
+  it('returns runner_failed when the runner answers 200 without JSON', async () => {
+    runnerFetch.mockResolvedValue(new Response('not json', { status: 200 }))
+    const res = await app.request('/firmware/status')
+    expect(res.status).toBe(502)
+    expect(await res.json()).toEqual({ error: 'runner_failed' })
+  })
+
   it('returns 502 when the runner is unreachable', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     runnerFetch.mockRejectedValue(new TypeError('fetch failed'))
