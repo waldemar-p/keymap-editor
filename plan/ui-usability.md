@@ -114,3 +114,4 @@ Depends on: S-43
 - [x] Adding a layer in the middle lists only the added layer
 - [x] Renaming a layer still lists one rename
 Depends on: S-43
+Open: `diffKeymaps` also decides equality (`keymapsAreEqual`, `isDirty`, `sameBaseline`, `applyPublished`, the stale-draft check), so two keymaps with the same layers in another order now compare as equal: a reorder in the draft leaves Write files disabled, and a reorder in the repo keeps the old draft, whose next commit undoes it.
