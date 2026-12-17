@@ -32,13 +32,10 @@ describe('HostLegendView', () => {
     return found
   }
 
-  it('keeps stack pale until a third language and hides the difference marks', () => {
+  it('hides stack until a third language and hides the difference marks', () => {
     mountView()
 
-    const stack = button('Stack languages')
-    expect(stack.disabled).toBe(true)
-    expect(stack.classList.contains('pale')).toBe(true)
-    expect(stack.title).toBe('Needs 3 host languages. Two languages already share the key.')
+    expect(target.querySelector('button[aria-label="Stack languages"]')).toBeNull()
 
     const highlight = button('Highlight symbol differences')
     expect(highlight.disabled).toBe(true)
@@ -46,7 +43,6 @@ describe('HostLegendView', () => {
       'Highlight symbol differences. Draw two host languages on the key first.'
     )
     expect(target.querySelector('.moved')).toBeNull()
-    expect(stack.querySelector('.view-label')?.textContent).toBe('Stack')
     expect(highlight.querySelector('.view-label')?.textContent).toBe('Differences')
   })
 
@@ -74,7 +70,7 @@ describe('HostLegendView', () => {
     expect(
       target.querySelector('.sample .win')?.closest('.sample')?.textContent?.replace(/\s+/g, ' ').trim()
     ).toBe('Win AltGr')
-    expect(button('Stack languages').disabled).toBe(true)
+    expect(target.querySelector('button[aria-label="Stack languages"]')).toBeNull()
   })
 
   it('turns stacking on when a third language is present', () => {
@@ -83,12 +79,25 @@ describe('HostLegendView', () => {
 
     const stack = button('Stack languages')
     expect(stack.disabled).toBe(false)
-    expect(stack.classList.contains('pale')).toBe(false)
     expect(stack.title).toMatch(/own row on the key/)
     stack.click()
     flushSync()
     expect(editor.multilangView).toBe(true)
     expect(stack.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('removes stack again when a language is dropped', () => {
+    const two = addHostLanguage(editor.hostLegend, 'ru')
+    editor.hostLegend = addHostLanguage(two, 'uk')
+    editor.multilangView = true
+    mountView()
+    expect(editor.multilangViewOn).toBe(true)
+    button('Stack languages')
+
+    editor.hostLegend = two
+    flushSync()
+    expect(target.querySelector('button[aria-label="Stack languages"]')).toBeNull()
+    expect(editor.multilangViewOn).toBe(false)
   })
 
   it('toggles layer color wash off by default and on when pressed', () => {
@@ -107,7 +116,14 @@ describe('HostLegendView', () => {
     expect(tones.classList.contains('on')).toBe(true)
   })
 
+  it('starts the view toggles at Differences below three languages', () => {
+    mountView()
+    const modes = [...target.querySelectorAll('.view-toggle')]
+    expect(modes[0]?.getAttribute('aria-label')).toBe('Highlight symbol differences')
+  })
+
   it('orders the view toggles', () => {
+    editor.hostLegend = addHostLanguage(addHostLanguage(editor.hostLegend, 'ru'), 'uk')
     mountView()
     const modes = [...target.querySelectorAll('.view-toggle')]
     expect(modes.map(el => el.getAttribute('aria-label'))).toEqual([

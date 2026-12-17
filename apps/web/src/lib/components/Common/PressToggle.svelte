@@ -7,7 +7,6 @@
 
   type Props = {
     pressed: boolean
-    pale?: boolean
     density?: PressToggleDensity
     class?: string
     /** Bound HTML button when a parent needs the element (e.g. measure). */
@@ -17,7 +16,6 @@
 
   let {
     pressed,
-    pale = false,
     density = 'rail',
     class: className = '',
     buttonEl = $bindable(),
@@ -34,7 +32,6 @@
   {disabled}
   class="press-toggle {className}"
   class:on={pressed}
-  class:pale
   data-density={density}
   aria-pressed={pressed}
   {...rest}
@@ -105,7 +102,6 @@
     color: var(--text);
   }
 
-  .press-toggle.pale,
   .press-toggle:disabled {
     background: var(--surface-sunken);
     border-color: var(--border-subtle);

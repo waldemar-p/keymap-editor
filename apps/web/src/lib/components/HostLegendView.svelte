@@ -8,11 +8,6 @@
   const canAlign = $derived(editor.canAlignHostSymbols)
   const marksOn = $derived(canAlign && editor.symbolAlignOn)
 
-  const stackTitle = $derived(
-    canStack
-      ? 'Show every host language as its own row on the key and hide other firmware layers.'
-      : 'Needs 3 host languages. Two languages already share the key.'
-  )
   const alignTitle = $derived(
     canAlign
       ? 'Highlight symbol differences between the languages on the key'
@@ -26,28 +21,28 @@
 </script>
 
 <div class="legend-view" aria-label="Legend view">
-  <PressToggle
-    class="view-toggle"
-    pressed={canStack && stacked}
-    pale={!canStack}
-    aria-label="Stack languages"
-    title={stackTitle}
-    disabled={!canStack}
-    onclick={() => (editor.multilangView = !editor.multilangView)}
-  >
-    <!-- Layered sheets: matches “Stack” better than a colorful PNG at 14px. -->
-    <svg class="stack-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-      <path
-        d="M2.5 10.2 8 13.2l5.5-3M2.5 7.8 8 10.8l5.5-3M8 2.8 2.5 5.8 8 8.8l5.5-3Z"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.25"
-        stroke-linejoin="round"
-        stroke-linecap="round"
-      />
-    </svg>
-    <span class="view-label">Stack</span>
-  </PressToggle>
+  {#if canStack}
+    <PressToggle
+      class="view-toggle"
+      pressed={stacked}
+      aria-label="Stack languages"
+      title="Show every host language as its own row on the key and hide other firmware layers."
+      onclick={() => (editor.multilangView = !editor.multilangView)}
+    >
+      <!-- Layered sheets: matches “Stack” better than a colorful PNG at 14px. -->
+      <svg class="stack-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+        <path
+          d="M2.5 10.2 8 13.2l5.5-3M2.5 7.8 8 10.8l5.5-3M8 2.8 2.5 5.8 8 8.8l5.5-3Z"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.25"
+          stroke-linejoin="round"
+          stroke-linecap="round"
+        />
+      </svg>
+      <span class="view-label">Stack</span>
+    </PressToggle>
+  {/if}
 
   <div class="align-block">
     <PressToggle
