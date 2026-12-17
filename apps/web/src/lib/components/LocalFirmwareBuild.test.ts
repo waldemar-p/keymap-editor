@@ -169,6 +169,26 @@ describe('LocalFirmwareBuild', () => {
     }
   })
 
+  it('keeps a failed build start visible until the next start', async () => {
+    vi.useFakeTimers()
+    try {
+      fetchMock.mockResolvedValueOnce(reply(200, IDLE)).mockResolvedValueOnce(reply(500))
+      view = mount(LocalFirmwareBuild, { target, props: { dirty: false, saving: false, write } })
+      await settle()
+      button()?.click()
+      await settle()
+      fetchMock.mockResolvedValue(reply(200, IDLE))
+
+      await vi.advanceTimersByTimeAsync(10_000)
+      await settle()
+      expect(target.querySelector('[role="alert"]')?.textContent).toContain(
+        'Failed to start the firmware build (500)'
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('keeps the last build result visible while the draft has unwritten changes', async () => {
     fetchMock.mockResolvedValue(
       reply(200, { ...IDLE, state: 'failure', log: ['error: west exited with 1'] })

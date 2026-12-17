@@ -22,7 +22,10 @@
 
   /** undefined while loading, null when the API has no build server. */
   let status = $state<LocalFirmwareStatus | null | undefined>(undefined)
+  /** A failed status load; the retry below clears it. */
   let error = $state('')
+  /** A failed build start; only the next start clears it. */
+  let startError = $state('')
   /** Bumped after every status answer, so the next poll waits for the previous one. */
   let answers = $state(0)
 
@@ -44,9 +47,9 @@
     if (dirty && !(await write())) return
     try {
       status = await startFirmwareBuild()
-      error = ''
+      startError = ''
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err)
+      startError = err instanceof Error ? err.message : String(err)
     }
   }
 
@@ -74,8 +77,8 @@
     {running ? 'Building' : dirty ? 'Write & build' : 'Build firmware'}
     {#if running}<Spinner />{/if}
   </Button>
-  {#if error}
-    <span class="hint failure" role="alert">{error}</span>
+  {#if startError || error}
+    <span class="hint failure" role="alert">{startError || error}</span>
   {:else if status && status.state !== 'idle'}
     <details class="result {status.state}">
       <summary>
