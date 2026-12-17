@@ -27,6 +27,14 @@ export type KeymapChange =
       name: string
     }
   | {
+      type: 'layer_move'
+      /** The draft's index. */
+      layer: number
+      /** The baseline's index. */
+      from: number
+      name: string
+    }
+  | {
       type: 'combo'
       id: string
       /** Empty when the combo was added. */
@@ -183,6 +191,29 @@ function pairLayers(baseline: ParsedKeymap, draft: ParsedKeymap) {
 }
 
 /**
+ * Draft indexes of the paired layers whose order changed: those outside
+ * the longest run of pairs that kept their baseline order, so one layer
+ * moved past others counts once and a shift from an add or delete not at all.
+ */
+function movedLayers(pairs: Array<[number, number]>): Set<number> {
+  const runLength = pairs.map(() => 1)
+  const previous = pairs.map(() => -1)
+  for (let i = 0; i < pairs.length; i++) {
+    for (let j = 0; j < i; j++) {
+      if (pairs[j][0] < pairs[i][0] && runLength[j] + 1 > runLength[i]) {
+        runLength[i] = runLength[j] + 1
+        previous[i] = j
+      }
+    }
+  }
+  const kept = new Set<number>()
+  for (let i = runLength.indexOf(Math.max(...runLength)); i >= 0; i = previous[i]) {
+    kept.add(i)
+  }
+  return new Set(pairs.filter((_, i) => !kept.has(i)).map(([, d]) => d))
+}
+
+/**
  * Structural diff of draft vs baseline using encoded bind strings,
  * so equivalent trees do not report false dirty.
  * Layers pair by name, the rest by position; rename, binding and encoder
@@ -194,6 +225,7 @@ export function diffKeymaps(
 ): KeymapChange[] {
   const changes: KeymapChange[] = []
   const { pairs, added, removed } = pairLayers(baseline, draft)
+  const moved = movedLayers(pairs)
 
   for (const [b, layer] of pairs) {
     const beforeName = layerName(baseline, b)
@@ -205,6 +237,9 @@ export function diffKeymaps(
         before: beforeName,
         after: afterName
       })
+    }
+    if (moved.has(layer)) {
+      changes.push({ type: 'layer_move', layer, from: b, name: afterName })
     }
 
     const beforeLayer = baseline.layers[b]
@@ -325,6 +360,8 @@ export function formatKeymapChange(change: KeymapChange): string {
       return `Layer ${change.layer} added: ${change.name}`
     case 'layer_remove':
       return `Layer ${change.layer} removed: ${change.name}`
+    case 'layer_move':
+      return `Layer ${change.layer} moved: ${change.name} (was layer ${change.from})`
     case 'combo':
       return addedRemovedOrChanged(`Combo ${change.id}`, change)
     case 'conditional_layer':
@@ -376,6 +413,7 @@ export function summarizeKeymapDiff(changes: KeymapChange[]): string {
   let renames = 0
   let adds = 0
   let removes = 0
+  let moves = 0
   let combos = 0
   let conditionalLayers = 0
   let holdTaps = 0
@@ -393,6 +431,9 @@ export function summarizeKeymapDiff(changes: KeymapChange[]): string {
         break
       case 'layer_remove':
         removes++
+        break
+      case 'layer_move':
+        moves++
         break
       case 'combo':
         combos++
@@ -418,6 +459,7 @@ export function summarizeKeymapDiff(changes: KeymapChange[]): string {
   if (removes > 0) {
     parts.push(countLabel(removes, 'layer removed', 'layers removed'))
   }
+  if (moves > 0) parts.push(countLabel(moves, 'layer moved', 'layers moved'))
   if (combos > 0) parts.push(countLabel(combos, 'combo', 'combos'))
   if (conditionalLayers > 0) {
     parts.push(countLabel(conditionalLayers, 'conditional layer', 'conditional layers'))

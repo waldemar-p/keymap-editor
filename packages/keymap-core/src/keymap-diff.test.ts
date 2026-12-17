@@ -116,16 +116,36 @@ describe('diffKeymaps', () => {
       ])
     })
 
-    it('reports swapped layer names as binding changes, not renames', () => {
+    it('reports swapped layer names as a move and binding changes, not renames', () => {
       const draft = three(['Base', 'Sym', 'Nav'], ['&kp A', '&kp B', '&kp C'])
+      expect(diffKeymaps(baseline(), draft)).toEqual([
+        { type: 'binding', layer: 1, index: 0, before: '&kp C', after: '&kp B' },
+        { type: 'layer_move', layer: 2, from: 1, name: 'Nav' },
+        { type: 'binding', layer: 2, index: 0, before: '&kp B', after: '&kp C' }
+      ])
+    })
+
+    it('reports a reordered layer as one move, so the keymaps differ', () => {
+      const draft = three(['Base', 'Sym', 'Nav'], ['&kp A', '&kp C', '&kp B'])
       const changes = diffKeymaps(baseline(), draft)
-      expect(changes).toHaveLength(2)
-      expect(changes).toEqual(
-        expect.arrayContaining([
-          { type: 'binding', layer: 2, index: 0, before: '&kp B', after: '&kp C' },
-          { type: 'binding', layer: 1, index: 0, before: '&kp C', after: '&kp B' }
-        ])
-      )
+      expect(changes).toEqual([{ type: 'layer_move', layer: 2, from: 1, name: 'Nav' }])
+      expect(formatKeymapChange(changes[0])).toBe('Layer 2 moved: Nav (was layer 1)')
+      expect(keymapsAreEqual(baseline(), draft)).toBe(false)
+    })
+
+    it('reports only the layer moved to the front', () => {
+      const draft = three(['Sym', 'Base', 'Nav'], ['&kp C', '&kp A', '&kp B'])
+      expect(diffKeymaps(baseline(), draft)).toEqual([
+        { type: 'layer_move', layer: 0, from: 2, name: 'Sym' }
+      ])
+    })
+
+    it('reports a move when a renamed layer swaps places with another', () => {
+      const draft = three(['Base', 'Sym', 'Navi'], ['&kp A', '&kp C', '&kp B'])
+      expect(diffKeymaps(baseline(), draft)).toEqual([
+        { type: 'layer_rename', layer: 2, before: 'Nav', after: 'Navi' },
+        { type: 'layer_move', layer: 2, from: 1, name: 'Navi' }
+      ])
     })
 
     it('pairs a renamed layer beside a deleted one by position', () => {
@@ -355,6 +375,9 @@ describe('summarizeKeymapDiff', () => {
     expect(
       summarizeKeymapDiff([{ type: 'layer_add', layer: 2, name: 'Sym' }])
     ).toBe('1 layer added')
+    expect(
+      summarizeKeymapDiff([{ type: 'layer_move', layer: 2, from: 1, name: 'Nav' }])
+    ).toBe('1 layer moved')
     expect(
       summarizeKeymapDiff([
         {
