@@ -54,11 +54,11 @@
   const layer0Raw = $derived(editor.layerView.layer0Raw)
 
   function toggleLayer() {
-    if (row.index === 0) {
-      editor.layerView = { ...editor.layerView, layer0Raw: !editor.layerView.layer0Raw }
-      return
-    }
     editor.layerView = toggleShownLayer(editor.layerView, row.index)
+  }
+
+  function setLayer0Raw(raw: boolean) {
+    editor.layerView = { ...editor.layerView, layer0Raw: raw }
   }
 
   function hoverLayer() {
@@ -123,16 +123,23 @@
   <th scope="row">
     <div class="row-head">
       {#if interactive}
-        <EyeToggle
-          on={row.index === 0 ? !layer0Raw : row.marked}
-          label={
-            row.index === 0
-              ? `Show host legend ${row.name}`
-              : `Show ${row.name}`
-          }
-          dataTour="layer-eye"
-          onclick={toggleLayer}
-        />
+        {#if row.index === 0}
+          <div class="legend-mode" role="group" aria-label={`Layer ${row.name} legend`}>
+            <button type="button" aria-pressed={!layer0Raw} onclick={() => setLayer0Raw(false)}>
+              Glyphs
+            </button>
+            <button type="button" aria-pressed={layer0Raw} onclick={() => setLayer0Raw(true)}>
+              Codes
+            </button>
+          </div>
+        {:else}
+          <EyeToggle
+            on={row.marked}
+            label={`Show ${row.name}`}
+            dataTour="layer-eye"
+            onclick={toggleLayer}
+          />
+        {/if}
         {#if renamingIndex === row.index}
           <input
             use:focusInput
@@ -258,6 +265,35 @@
   td.narrow {
     min-width: 0;
     width: 1%;
+  }
+
+  .legend-mode {
+    display: inline-flex;
+    flex: none;
+    gap: 2px;
+  }
+
+  .legend-mode button {
+    margin: 0;
+    padding: 0 4px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: var(--font-xs);
+    cursor: pointer;
+  }
+
+  .legend-mode button:hover {
+    background: var(--shade-wash-soft);
+    color: var(--text);
+  }
+
+  .legend-mode button[aria-pressed='true'] {
+    background: var(--shade-wash-soft);
+    color: var(--text);
+    font-weight: 600;
   }
 
   .eye-spacer {

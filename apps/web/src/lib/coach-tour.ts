@@ -45,7 +45,7 @@ export const COACH_TOUR_STEPS: CoachTourStep[] = [
   {
     id: 'layer-eye',
     title: 'Show or hide a layer',
-    body: 'Use the eye next to a layer name to show or hide that layer on the keys. Layer 0 can switch between host glyphs and raw ZMK codes.',
+    body: 'Use the eye next to a layer name to show or hide that layer on the keys. Glyphs / Codes on the first layer switches between host glyphs and raw ZMK codes.',
     selector: '[data-tour="layer-eye"]',
     expandLegend: true
   },

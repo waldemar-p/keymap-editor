@@ -75,6 +75,21 @@ describe('HostLegendPicker', () => {
     )
   }
 
+  function rowName(row: HTMLTableRowElement) {
+    const th = row.querySelector('th')
+    return (th?.querySelector('.layer-name') ?? th)?.textContent?.trim()
+  }
+
+  function modeButton(text: string): HTMLButtonElement {
+    const found = [...target.querySelectorAll('.legend-panel button')].find(
+      b => b.textContent?.trim() === text
+    )
+    if (!(found instanceof HTMLButtonElement)) throw new Error(`missing ${text} button`)
+    return found
+  }
+  const glyphsButton = () => modeButton('Glyphs')
+  const codesButton = () => modeButton('Codes')
+
   function hoverStrip() {
     const strip = target.querySelector('.host-legend-strip')
     if (!(strip instanceof HTMLElement)) throw new Error('missing strip')
@@ -88,7 +103,7 @@ describe('HostLegendPicker', () => {
     editor.hostLegend = addHostLanguage(addHostLanguage(editor.hostLegend, 'ru'), 'uk')
     editor.multilangView = true
     flushSync()
-    expect(panelRows().map(row => row.querySelector('th')?.textContent?.trim())).toEqual(['default'])
+    expect(panelRows().map(rowName)).toEqual(['default'])
     const russian = target.querySelector('.legend-panel [aria-label="Russian stays on the key while languages are stacked"]')
     expect(russian).toHaveProperty('disabled', true)
     const text = (panelRows()[0]?.textContent ?? '').replace(/\s+/g, '')
@@ -98,14 +113,14 @@ describe('HostLegendPicker', () => {
 
   it('keeps the sample layer in the resting strip and the rest behind the overlay', async () => {
     await open(keymapOf(['default', 'raise']))
-    expect(panelRows().map(row => row.querySelector('th')?.textContent?.trim())).toEqual(['default'])
+    expect(panelRows().map(rowName)).toEqual(['default'])
     const sizer = target.querySelector('.legend-sizer')
     if (!(sizer instanceof HTMLElement)) throw new Error('missing sizer')
     expect(sizer.classList.contains('holding')).toBe(false)
     expect(sizer.querySelectorAll('tbody tr')).toHaveLength(0)
 
     hoverStrip()
-    expect(panelRows().map(row => row.querySelector('th')?.textContent?.trim())).toEqual([
+    expect(panelRows().map(rowName)).toEqual([
       'default',
       'raise'
     ])
@@ -130,7 +145,7 @@ describe('HostLegendPicker', () => {
     expect(sizer.classList.contains('holding')).toBe(true)
     expect(panel.classList.contains('overlay')).toBe(true)
     expect(panelRows()).toHaveLength(9)
-    expect(panelRows().map(row => row.querySelector('th')?.textContent?.trim())).toEqual(
+    expect(panelRows().map(rowName)).toEqual(
       Array.from({ length: 9 }, (_, i) => `L${i}`)
     )
   })
@@ -158,7 +173,7 @@ describe('HostLegendPicker', () => {
 
     strip.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }))
     flushSync()
-    expect(panelRows().map(row => row.querySelector('th')?.textContent?.trim())).toEqual(['L0'])
+    expect(panelRows().map(rowName)).toEqual(['L0'])
 
     strip.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }))
     flushSync()
@@ -169,15 +184,14 @@ describe('HostLegendPicker', () => {
     expect(panelRows()).toHaveLength(9)
     strip.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }))
     flushSync()
-    expect(panelRows().map(row => row.querySelector('th')?.textContent?.trim())).toEqual(['L0'])
+    expect(panelRows().map(rowName)).toEqual(['L0'])
   })
 
   it('expands on focus so extra layers are reachable without a mouse', async () => {
     await open(keymapOf(Array.from({ length: 9 }, (_, i) => `L${i}`)))
     expect(panelRows()).toHaveLength(1)
-    const eye = target.querySelector('.legend-panel [aria-label="Show host legend L0"]')
-    if (!(eye instanceof HTMLButtonElement)) throw new Error('missing layer eye')
-    eye.focus()
+    const glyphs = glyphsButton()
+    glyphs.focus()
     flushSync()
     expect(panelRows()).toHaveLength(9)
   })
@@ -185,18 +199,40 @@ describe('HostLegendPicker', () => {
   it('toggles layer0 to a raw ZMK row instead of hiding it', async () => {
     await open(keymapOf(['default', 'raise']))
     const shownBefore = editor.layerView.shown
-    const eye = target.querySelector('.legend-panel [aria-label="Show host legend default"]')
-    if (!(eye instanceof HTMLButtonElement)) throw new Error('missing layer0 eye')
-    expect(eye.getAttribute('aria-pressed')).toBe('true')
-    eye.click()
+    const glyphs = glyphsButton()
+    const codes = codesButton()
+    expect(glyphs.getAttribute('aria-pressed')).toBe('true')
+    expect(codes.getAttribute('aria-pressed')).toBe('false')
+    codes.click()
     flushSync()
     expect(editor.layerView.layer0Raw).toBe(true)
     expect(editor.layerView.shown).toEqual(shownBefore)
-    expect(eye.getAttribute('aria-pressed')).toBe('false')
-    eye.click()
+    expect(glyphs.getAttribute('aria-pressed')).toBe('false')
+    expect(codes.getAttribute('aria-pressed')).toBe('true')
+    glyphs.click()
     flushSync()
     expect(editor.layerView.layer0Raw).toBe(false)
-    expect(eye.getAttribute('aria-pressed')).toBe('true')
+    expect(glyphs.getAttribute('aria-pressed')).toBe('true')
+    expect(codes.getAttribute('aria-pressed')).toBe('false')
+
+    expect(panelRows()[0].querySelector('.eye')).toBeNull()
+    hoverStrip()
+    expect(panelRows()[1].querySelector('.eye')).not.toBeNull()
+  })
+
+  it('hides the Glyphs / Codes toggle while the Changes view is open', async () => {
+    await open(keymapOf(['default', 'raise']))
+    expect(target.querySelector('.legend-panel [aria-label="Layer default legend"]')).not.toBeNull()
+    editor.updateKeymap(keymapOf(['default', 'raise'], [kp('F')]))
+    editor.changesView = true
+    flushSync()
+    expect(editor.changesViewOn).toBe(true)
+    expect(target.querySelector('.legend-panel [aria-label="Layer default legend"]')).toBeNull()
+    expect(
+      [...target.querySelectorAll('.legend-panel button')].some(b =>
+        ['Glyphs', 'Codes'].includes(b.textContent?.trim() ?? '')
+      )
+    ).toBe(false)
   })
 
   it('toggles visibility through toggleShownLayer', async () => {
