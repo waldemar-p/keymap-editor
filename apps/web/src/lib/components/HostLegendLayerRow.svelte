@@ -121,7 +121,7 @@
   onmouseleave={interactive ? clearHover : undefined}
 >
   <th scope="row">
-    <div class="row-head">
+    <div class="row-head" data-tour={interactive && row.index === 0 ? 'layer-eye' : undefined}>
       {#if interactive}
         {#if row.index === 0}
           <div class="legend-mode" role="group" aria-label={`Layer ${row.name} legend`}>
@@ -136,7 +136,6 @@
           <EyeToggle
             on={row.marked}
             label={`Show ${row.name}`}
-            dataTour="layer-eye"
             onclick={toggleLayer}
           />
         {/if}

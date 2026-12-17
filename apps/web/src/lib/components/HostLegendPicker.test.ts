@@ -220,6 +220,13 @@ describe('HostLegendPicker', () => {
     expect(panelRows()[1].querySelector('.eye')).not.toBeNull()
   })
 
+  it('points the layer tour step at the first layer row, also with one layer', async () => {
+    await open(keymapOf(['default']))
+    const targets = target.querySelectorAll('[data-tour="layer-eye"]')
+    expect(targets).toHaveLength(1)
+    expect(targets[0].contains(glyphsButton())).toBe(true)
+  })
+
   it('hides the Glyphs / Codes toggle while the Changes view is open', async () => {
     await open(keymapOf(['default', 'raise']))
     expect(target.querySelector('.legend-panel [aria-label="Layer default legend"]')).not.toBeNull()
