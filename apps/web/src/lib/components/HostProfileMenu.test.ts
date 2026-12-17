@@ -30,6 +30,30 @@ describe('HostProfileMenu', () => {
     editor.resetForTests()
   })
 
+  it('offers no Export xkb for a user layout', async () => {
+    await editor.setHostKeyLevel('en', 'A', 0, 'b')
+    expect(editor.activeProfileId('en')).toMatch(/^user:/)
+    view = mount(HostProfileMenu, {
+      target,
+      props: {
+        language: 'en',
+        languageName: 'English',
+        open: true,
+        onToggle: () => {},
+        onClose: () => {}
+      }
+    })
+    flushSync()
+
+    expect(target.querySelectorAll('.profile-row').length).toBeGreaterThan(0)
+    expect(target.querySelector('[aria-label^="Copy "]')).not.toBeNull()
+    for (const el of target.querySelectorAll('*')) {
+      expect(el.textContent?.trim()).not.toBe('Export xkb')
+      expect(el.getAttribute('title')).not.toBe('Export xkb')
+      expect(el.getAttribute('aria-label') ?? '').not.toMatch(/^Export /)
+    }
+  })
+
   it('opens a menu of actions instead of a listbox with mixed options', () => {
     view = mount(HostProfileMenu, {
       target,

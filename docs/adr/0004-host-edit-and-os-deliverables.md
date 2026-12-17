@@ -7,7 +7,7 @@
 
 Host layouts live in the browser (IndexedDB) and are edited beside the ZMK keymap. Early UX tried to reach host edit by hovering the full decode card (click cells, revert, bridge delays, pin). That raced with stacked layer rows, stuck multiple cards, and blurred “peek” vs “edit”.
 
-ZMK already has a visible chrome pipeline (Source → draft → Write files / GitHub). Host work had only a buried **Export xkb** in the profile menu. That export is an `xkb_symbols` **section** for round-trip / advanced paste — not a drop-in Linux `ru.xkb` or a Windows `.klc`. Agents and users confused “export” with “install on the OS.”
+ZMK already has a visible chrome pipeline (Source → draft → Write files / GitHub). Host work had no install path; the only export was an `xkb_symbols` **section** for round-trip / advanced paste — not a drop-in Linux `ru.xkb` or a Windows `.klc`. Agents and users confused “export” with “install on the OS.”
 
 ## Decision
 
@@ -30,7 +30,6 @@ ZMK already has a visible chrome pipeline (Source → draft → Write files / Gi
 
 1. **Linux dialog:** per dirty language — copy/download `xkb_symbols` section, copyable example paths, install steps. Prefer **`symbols/au`** for English (not the huge `us` file) and **`legacy`** in `symbols/ru` for Russian. Mention `sudo` for system paths. Cards appear only for languages that actually have dirty user layouts.
 2. **Windows dialog:** link to official MSKLC download, install steps, and **Download .klc** for each active user layout. One of those files is one language. When the legend also has a **Cyrillic** language (`windowsCapsPairingRecommended`: ru, uk, bg), the dialog explains and offers a combined file: English stays the Windows language, that language’s levels 0 and 1 sit on Caps Lock, and AltGr comes from that language. An English AltGr symbol is written only where the other language’s AltGr level is empty. The same AltGr symbols are repeated on the Caps Lock row. Dense Latin layouts (fr, de, es, pl, …) fill all four levels and often use dead keys — do **not** offer Caps pairing for them; the dialog tells the user to download separate `.klc` files and switch with Win+Space. Do not pretend a checklist `.txt` is a `.klc`.
-3. Profile-menu **Export xkb** may remain as an advanced round-trip aid; the Host lane is the product path for “take my host work to the OS.”
 
 ### Differences
 

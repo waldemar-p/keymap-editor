@@ -8,12 +8,10 @@
     type HostLayoutChoice
   } from '@keymap-editor/keymap-core'
   import { editor } from '../editor.svelte.js'
-  import { isUserHostLayoutId } from '../host-layout-store.js'
   import { clickOutside } from '../actions/click-outside'
   import { pushEscapeHandler } from '../escape-stack'
   import ProfileImportKlc from './ProfileImportKlc.svelte'
   import ProfileImportXkb from './ProfileImportXkb.svelte'
-  import { downloadFileName, downloadText } from '../download'
 
   interface Props {
     language: HostLanguageId
@@ -220,24 +218,6 @@
     editor.beginDeleteHostProfile(language, id)
   }
 
-  function exportLayout(id: string) {
-    const exported = editor.exportUserHostLayoutXkb(id)
-    if (!exported) return
-    downloadText(exported.text, downloadFileName(exported.name, 'xkb', 'layout'))
-    onClose()
-  }
-
-  function exportCustom(id: string, event: MouseEvent) {
-    event.stopPropagation()
-    exportLayout(id)
-  }
-
-  function exportActive(event: MouseEvent) {
-    event.stopPropagation()
-    if (!isUserHostLayoutId(activeId)) return
-    exportLayout(activeId)
-  }
-
 </script>
 
 <div
@@ -299,20 +279,6 @@
             onclick={() => selectLayout(profile.id)}
           >
             {profile.layoutName}
-          </button>
-          <button
-            type="button"
-            class="profile-icon"
-            role="menuitem"
-            title="Export xkb"
-            aria-label="Export {profile.layoutName}"
-            onclick={event => exportCustom(profile.id, event)}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 3v12" />
-              <path d="M8 11l4 4 4-4" />
-              <path d="M5 19h14" />
-            </svg>
           </button>
           <button
             type="button"
@@ -414,13 +380,6 @@
         </li>
       {/each}
       <li class="profile-sep" role="separator"></li>
-      {#if isUserHostLayoutId(activeId)}
-        <li class="profile-row" role="none">
-          <button type="button" class="profile-action" role="menuitem" onclick={exportActive}>
-            Export xkb
-          </button>
-        </li>
-      {/if}
       <li class="profile-row" role="none">
         <button
           type="button"
