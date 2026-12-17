@@ -84,6 +84,63 @@ describe('diffKeymaps', () => {
     ])
   })
 
+  describe('layer matching', () => {
+    const three = (names: string[], keys: string[]) =>
+      parseKeymap({
+        layer_names: names,
+        layers: keys.map(k => [k, '&trans'])
+      })
+    const baseline = () => three(['Base', 'Nav', 'Sym'], ['&kp A', '&kp B', '&kp C'])
+
+    it('matches layers by name when a middle layer is deleted', () => {
+      const changes = diffKeymaps(baseline(), three(['Base', 'Sym'], ['&kp A', '&kp C']))
+      expect(changes).toEqual([{ type: 'layer_remove', layer: 1, name: 'Nav' }])
+      expect(keymapChangesView(changes).bindings.size).toBe(0)
+      expect(formatKeymapChange(changes[0])).toBe('Layer 1 removed: Nav')
+    })
+
+    it('lists only the added layer when one is inserted in the middle', () => {
+      const draft = three(
+        ['Base', 'New', 'Nav', 'Sym'],
+        ['&kp A', '&kp Z', '&kp B', '&kp C']
+      )
+      expect(diffKeymaps(baseline(), draft)).toEqual([
+        { type: 'layer_add', layer: 1, name: 'New' }
+      ])
+    })
+
+    it('still reports one rename in the middle', () => {
+      const draft = three(['Base', 'Navi', 'Sym'], ['&kp A', '&kp B', '&kp C'])
+      expect(diffKeymaps(baseline(), draft)).toEqual([
+        { type: 'layer_rename', layer: 1, before: 'Nav', after: 'Navi' }
+      ])
+    })
+
+    it('pairs a renamed layer beside a deleted one by position', () => {
+      const draft = three(['Base', 'Navi'], ['&kp A', '&kp B'])
+      expect(diffKeymaps(baseline(), draft)).toEqual([
+        { type: 'layer_rename', layer: 1, before: 'Nav', after: 'Navi' },
+        { type: 'layer_remove', layer: 2, name: 'Sym' }
+      ])
+    })
+
+    it('uses the draft index for binding changes after a deletion', () => {
+      const draft = three(['Base', 'Sym'], ['&kp A', '&kp Q'])
+      expect(diffKeymaps(baseline(), draft)).toEqual([
+        { type: 'binding', layer: 1, index: 0, before: '&kp C', after: '&kp Q' },
+        { type: 'layer_remove', layer: 1, name: 'Nav' }
+      ])
+    })
+
+    it('pairs duplicate names in order', () => {
+      const a = three(['A', 'A'], ['&kp X', '&kp Y'])
+      const b = three(['A', 'A'], ['&kp X', '&kp Z'])
+      expect(diffKeymaps(a, b)).toEqual([
+        { type: 'binding', layer: 1, index: 0, before: '&kp Y', after: '&kp Z' }
+      ])
+    })
+  })
+
   it('detects combo add, change, and remove', () => {
     const a = base()
     const withCombo = base()

@@ -147,21 +147,56 @@ function holdTapMap(keymap: ParsedKeymap): Map<string, string> {
   return map
 }
 
+type SensorRow = Array<KeyBindingNode | undefined>
+
+/**
+ * Pairs layers by name first (duplicates in order), then the unmatched
+ * ones by position, so a rename still pairs. Pairs are sorted by draft index.
+ */
+function pairLayers(baseline: ParsedKeymap, draft: ParsedKeymap) {
+  const baseNames = baseline.layers.map((_, i) => layerName(baseline, i))
+  const draftNames = draft.layers.map((_, i) => layerName(draft, i))
+  const pairedBase = new Set<number>()
+  const pairByDraft = new Map<number, number>()
+
+  draftNames.forEach((name, d) => {
+    const b = baseNames.findIndex((n, i) => n === name && !pairedBase.has(i))
+    if (b >= 0) {
+      pairedBase.add(b)
+      pairByDraft.set(d, b)
+    }
+  })
+
+  const freeBase = baseNames.map((_, i) => i).filter(i => !pairedBase.has(i))
+  const freeDraft = draftNames.map((_, i) => i).filter(i => !pairByDraft.has(i))
+  const rest = Math.min(freeBase.length, freeDraft.length)
+  for (let i = 0; i < rest; i++) pairByDraft.set(freeDraft[i], freeBase[i])
+
+  const pairs = [...pairByDraft].sort((a, b) => a[0] - b[0]).map(
+    ([d, b]): [number, number] => [b, d]
+  )
+  return {
+    pairs,
+    added: freeDraft.slice(rest),
+    removed: freeBase.slice(rest)
+  }
+}
+
 /**
  * Structural diff of draft vs baseline using encoded bind strings,
  * so equivalent trees do not report false dirty.
+ * Layers pair by name, the rest by position; rename, binding and encoder
+ * changes carry the draft's layer index, `layer_remove` the baseline's.
  */
 export function diffKeymaps(
   baseline: ParsedKeymap,
   draft: ParsedKeymap
 ): KeymapChange[] {
   const changes: KeymapChange[] = []
-  const baseCount = baseline.layers.length
-  const draftCount = draft.layers.length
-  const shared = Math.min(baseCount, draftCount)
+  const { pairs, added, removed } = pairLayers(baseline, draft)
 
-  for (let layer = 0; layer < shared; layer++) {
-    const beforeName = layerName(baseline, layer)
+  for (const [b, layer] of pairs) {
+    const beforeName = layerName(baseline, b)
     const afterName = layerName(draft, layer)
     if (beforeName !== afterName) {
       changes.push({
@@ -172,7 +207,7 @@ export function diffKeymaps(
       })
     }
 
-    const beforeLayer = baseline.layers[layer]
+    const beforeLayer = baseline.layers[b]
     const afterLayer = draft.layers[layer]
     const keyCount = Math.max(beforeLayer.length, afterLayer.length)
     for (let index = 0; index < keyCount; index++) {
@@ -184,7 +219,7 @@ export function diffKeymaps(
     }
   }
 
-  for (let layer = shared; layer < draftCount; layer++) {
+  for (const layer of added) {
     changes.push({
       type: 'layer_add',
       layer,
@@ -192,7 +227,7 @@ export function diffKeymaps(
     })
   }
 
-  for (let layer = shared; layer < baseCount; layer++) {
+  for (const layer of removed) {
     changes.push({
       type: 'layer_remove',
       layer,
@@ -235,10 +270,24 @@ export function diffKeymaps(
 
   // Include added/removed layers so the dirty summary counts encoder
   // turns that arrive with layer_add or clear with layer_remove.
-  const sensorLayers = Math.max(baseCount, draftCount)
-  for (let layer = 0; layer < sensorLayers; layer++) {
-    const beforeRow = baseline.sensorBindings?.[layer] ?? []
-    const afterRow = draft.sensorBindings?.[layer] ?? []
+  const sensorRows: Array<[number, SensorRow, SensorRow]> = [
+    ...pairs.map(([b, d]): [number, SensorRow, SensorRow] => [
+      d,
+      baseline.sensorBindings?.[b] ?? [],
+      draft.sensorBindings?.[d] ?? []
+    ]),
+    ...added.map((d): [number, SensorRow, SensorRow] => [
+      d,
+      [],
+      draft.sensorBindings?.[d] ?? []
+    ]),
+    ...removed.map((b): [number, SensorRow, SensorRow] => [
+      b,
+      baseline.sensorBindings?.[b] ?? [],
+      []
+    ])
+  ]
+  for (const [layer, beforeRow, afterRow] of sensorRows) {
     const turns = Math.max(beforeRow.length, afterRow.length)
     for (let index = 0; index < turns; index++) {
       const before = encodeOrEmpty(beforeRow[index])
