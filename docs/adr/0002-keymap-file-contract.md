@@ -23,9 +23,9 @@ Without a fixed contract, Save can silently overwrite a hand-maintained `.keymap
 
 - Layer length must equal layout key count before write (fail; do not truncate).
 - Splice must not treat combo/other `bindings =` outside the ZMK keymap block as layers.
-- Existing layer **node ids** are kept by index; UI `layer_names` do not rename DTS nodes. New layers use `layer_N`.
+- Existing layer **node ids** are kept by index; UI `layer_names` do not rename DTS nodes. New layers use `layer_N`. When layers were only deleted (the remaining `layer_names` match node ids in order), the deleted layers' own nodes go; otherwise the trailing nodes go.
 - When `conditionalLayers` is present, every save path rewrites the root `conditional_layers` node from that list. An empty list removes the node. When the field is absent, an existing node is left unchanged.
-- When `holdTaps` is present, every save path rewrites hold-tap timing from that list and inserts missing nodes. When the field is absent, existing hold-tap nodes are left unchanged.
+- When `holdTaps` is present, every save path rewrites hold-tap timing from that list and inserts missing nodes. An override the file had and the list lacks loses its timing, and its block goes once nothing else is left in it. When the field is absent, existing hold-tap nodes are left unchanged.
 - When `sensorBindings` is present, every save path rewrites each layer's `sensor-bindings` from that list. An empty inner list removes the property on that layer. When the field is absent, existing sensor lines are left unchanged.
 - When `&uc` is used, every save path ensures `#include <behaviors/unicode.dtsi>` exists. Splice adds only a missing header before the first DTS node, retaining preceding preprocessor setup and existing header spelling. The module manifest and host setup remain user-managed; see [Unicode picker](../unicode-picker.md).
 

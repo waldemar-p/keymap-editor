@@ -97,7 +97,7 @@ must not be hand-edited as the round-trip path.
 
 | Signal | Meaning |
 |--------|---------|
-| ZMK **Draft** / Commit ready | Unpublished ZMK **and/or** host snapshot vs repo baseline |
+| ZMK **Changed** or **Host changed** / Commit ready | Unpublished ZMK **and/or** host snapshot vs repo baseline |
 | Host **Changed** / **Saved** / **Ready** | OS install lane only ([ADR 0004](0004-host-edit-and-os-deliverables.md)); not git dirty |
 
 ### Assemblies

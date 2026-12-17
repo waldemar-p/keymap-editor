@@ -62,7 +62,7 @@ Product persistence is **GitHub-first**; Local is for iterating against a cloned
 - Visual **Combos**: list + board key-positions, binding via KeyEditor, timeout / layers / slow-release / prior-idle props; gap beads for adjacent pairs, anchor beads for non-adjacent/multi-key chords. Dense chord boards get a typewriter **combo dictionary** under the board (hover peeks, click selects).
 - **Encoders**: per-layer `sensor-bindings` (clockwise / counter-clockwise) shown above the board, following the legend-row hover. A new layer copies the previous list. The knob press stays a normal key.
 - **Conditional layers** on the layer strip: the shown layer keeps an accent rail, and hovering it highlights the keys that hold those layers.
-- Status chip (**Changed** / **Saved** / **Ready**; clicking **Changed** opens the Changes view), then undo / redo and Discard draft.
+- Status chip (**Changed** / **Host changed** / **Saved** / **Ready**; clicking **Changed** opens the Changes view), then undo / redo and Discard draft.
 - Host lane: Ready / Changed / Saved, Linux and Windows install dialogs, assemblies (remembered legend sets). On GitHub, Commit/Load round-trip the host snapshot with ZMK.
 - Light / dark theme (default dark).
 - Lane labels: **ZMK** = what the firmware sends; **Host** = what the OS types.
