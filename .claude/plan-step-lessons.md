@@ -2,7 +2,7 @@
 
 ## Repo rules
 
-- Agents cannot run the verify (no host `node_modules`, no Docker socket); the user runs `docker compose -f compose.local.yml run --rm dev sh -c 'pnpm lint && pnpm test'`.
+- The verify is `/home/wallek/Projects/keymap-editor/scripts/verify <label> <minutes> [test name]`, called alone (no `cd`, pipe or redirect); it writes the output and the exit code to `/tmp/claude-<uid>/verify/<label>.txt` and `.exit`.
 
 ## Candidates
 

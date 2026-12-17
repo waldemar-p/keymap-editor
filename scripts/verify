@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Runs the checks in the compose.local.yml dev container, for agents whose sandbox lets only a bare call of this script reach Docker.
+# Usage: scripts/verify <label> <minutes> [test name]. Without a name it runs pnpm lint and pnpm test, with one only the Vitest tests of that name.
+# The output goes to /tmp/claude-<uid>/verify/<label>.txt and the exit code to <label>.exit beside it, 124 when the limit ended the run;
+# only its last lines are printed, so that a caller's context gets the summary.
+set -uo pipefail
+label="${1:-}" minutes="${2:-}" name="${3:-}"
+# At least one minute, since `timeout 0` runs without a limit.
+if [[ ! "$label" =~ ^[A-Za-z0-9-]+$ || ! "$minutes" =~ ^[1-9][0-9]*$ ]]; then
+	echo "usage: scripts/verify <label: letters, digits, -> <minutes> [test name]" >&2
+	exit 1
+fi
+cd "$(dirname "$0")/.." || exit 1
+out="/tmp/claude-$(id -u)/verify"
+mkdir -p "$out"
+rm -f "$out/$label.txt" "$out/$label.exit"
+container="keymap-editor-verify-$label"
+if [[ -n "$name" ]]; then
+	# pnpm reads flags after `pnpm -r test` as its own, so Vitest is called through exec.
+	checks=(pnpm -r exec vitest run -t "$name" --passWithNoTests)
+else
+	# The tests run even when lint fails, so one run reports both; failing tests' code wins.
+	checks=(sh -c 'pnpm lint; lint=$?; pnpm test || exit; exit $lint')
+fi
+timeout "${minutes}m" docker compose -f compose.local.yml run --rm --name "$container" dev "${checks[@]}" >"$out/$label.txt" 2>&1
+code=$?
+if ((code == 124)); then
+	# Ending the compose client can leave the container running.
+	docker rm -f "$container" >/dev/null 2>&1
+fi
+echo "$code" >"$out/$label.exit"
+tail -n 40 "$out/$label.txt"
+exit "$code"

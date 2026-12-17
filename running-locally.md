@@ -64,6 +64,8 @@ The `dev` service runs pnpm commands against the mounted repo with `node_modules
 docker compose -f compose.local.yml run --rm dev pnpm test
 ```
 
+`scripts/verify <label> <minutes> [test name]` runs `pnpm lint` and `pnpm test` there, the tests also when lint fails, or with a test name only the Vitest tests of that name, within the time limit (at least one minute). It is meant for agents, whose sandbox lets only the bare call of the script reach Docker: it writes the output to `/tmp/claude-<uid>/verify/<label>.txt` and prints only its last 40 lines, and writes the exit code to `<label>.exit` beside it (124 when the limit ended the run).
+
 Both services run as uid 1000, so files they write into the mounts belong to uid 1000 on the host. Rebuild with `--build` after the lockfile changes.
 
 The `firmware` service builds the zmk-config locally with ZMK's build image (`zmkfirmware/zmk-build-arm:stable`), the same way ZMK's GitHub workflow does: every target of `build.yaml` (board, shield, snippet, cmake-args, artifact-name) becomes `<artifact>.uf2` in `FIRMWARE_DIR` (default `firmware/` inside the zmk-config; add `firmware/` to that repo's `.gitignore`), owned by the zmk-config's owner. The build log and the editor name that folder by its host path, so pass `ZMK_CONFIG_DIR` and `FIRMWARE_DIR` as absolute paths. The first run downloads ZMK, Zephyr and their modules (1–2 GB) into the `zmk-west` volume; later runs only rebuild, and fetch again only when `config/west.yml` changes. Arguments limit the build to targets whose artifact name contains one of them:
