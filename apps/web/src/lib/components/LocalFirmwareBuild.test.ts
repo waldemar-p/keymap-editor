@@ -29,11 +29,13 @@ describe('LocalFirmwareBuild', () => {
   let target: HTMLDivElement
   let view: ReturnType<typeof mount> | undefined
   let fetchMock: ReturnType<typeof vi.fn>
+  let write: ReturnType<typeof vi.fn>
 
   beforeEach(() => {
     target = document.createElement('div')
     document.body.appendChild(target)
     fetchMock = vi.fn()
+    write = vi.fn().mockResolvedValue(true)
     vi.stubGlobal('fetch', fetchMock)
   })
 
@@ -50,22 +52,56 @@ describe('LocalFirmwareBuild', () => {
 
   it('renders nothing when the API has no build server', async () => {
     fetchMock.mockResolvedValue(reply(404))
-    view = mount(LocalFirmwareBuild, { target, props: { dirty: false, saving: false } })
+    view = mount(LocalFirmwareBuild, { target, props: { dirty: false, saving: false, write } })
     await settle()
     expect(button()).toBeNull()
   })
 
-  it('disables the button and asks to write files first while the draft is dirty', async () => {
-    fetchMock.mockResolvedValue(reply(200, IDLE))
-    view = mount(LocalFirmwareBuild, { target, props: { dirty: true, saving: false } })
+  it('writes the files, then builds, when the draft is dirty', async () => {
+    fetchMock.mockResolvedValueOnce(reply(200, IDLE))
+    view = mount(LocalFirmwareBuild, { target, props: { dirty: true, saving: false, write } })
     await settle()
-    expect(button()?.disabled).toBe(true)
-    expect(target.textContent).toContain('Write files first')
+    expect(button()?.disabled).toBe(false)
+    expect(button()?.textContent).toContain('Write & build')
+
+    fetchMock.mockResolvedValueOnce(reply(202, SUCCESS))
+    button()?.click()
+    await settle()
+
+    expect(write).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(String(fetchMock.mock.calls[1][0])).toMatch(/\/firmware\/build$/)
+    expect(write.mock.invocationCallOrder[0]).toBeLessThan(
+      fetchMock.mock.invocationCallOrder[1]
+    )
+  })
+
+  it('does not build when the write fails', async () => {
+    write.mockResolvedValue(false)
+    fetchMock.mockResolvedValueOnce(reply(200, IDLE))
+    view = mount(LocalFirmwareBuild, { target, props: { dirty: true, saving: false, write } })
+    await settle()
+    button()?.click()
+    await settle()
+    expect(write).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(button()?.disabled).toBe(false)
+  })
+
+  it('does not write when the draft is clean', async () => {
+    fetchMock.mockResolvedValueOnce(reply(200, IDLE))
+    view = mount(LocalFirmwareBuild, { target, props: { dirty: false, saving: false, write } })
+    await settle()
+    fetchMock.mockResolvedValueOnce(reply(202, SUCCESS))
+    button()?.click()
+    await settle()
+    expect(write).not.toHaveBeenCalled()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
   it('starts a build and lists the built files once the runner reports success', async () => {
     fetchMock.mockResolvedValueOnce(reply(200, IDLE))
-    view = mount(LocalFirmwareBuild, { target, props: { dirty: false, saving: false } })
+    view = mount(LocalFirmwareBuild, { target, props: { dirty: false, saving: false, write } })
     await settle()
     expect(button()?.disabled).toBe(false)
 
@@ -89,7 +125,7 @@ describe('LocalFirmwareBuild', () => {
         .mockResolvedValueOnce(reply(202, RUNNING))
         .mockResolvedValueOnce(reply(200, RUNNING))
         .mockResolvedValueOnce(reply(200, SUCCESS))
-      view = mount(LocalFirmwareBuild, { target, props: { dirty: false, saving: false } })
+      view = mount(LocalFirmwareBuild, { target, props: { dirty: false, saving: false, write } })
       await settle()
       button()?.click()
       await settle()
@@ -119,7 +155,7 @@ describe('LocalFirmwareBuild', () => {
       fetchMock
         .mockResolvedValueOnce(reply(502, { error: 'runner_unreachable' }))
         .mockResolvedValueOnce(reply(200, IDLE))
-      view = mount(LocalFirmwareBuild, { target, props: { dirty: false, saving: false } })
+      view = mount(LocalFirmwareBuild, { target, props: { dirty: false, saving: false, write } })
       await settle()
       expect(button()?.disabled).toBe(true)
       expect(target.querySelector('[role="alert"]')?.textContent).toContain('502')
@@ -137,9 +173,8 @@ describe('LocalFirmwareBuild', () => {
     fetchMock.mockResolvedValue(
       reply(200, { ...IDLE, state: 'failure', log: ['error: west exited with 1'] })
     )
-    view = mount(LocalFirmwareBuild, { target, props: { dirty: true, saving: false } })
+    view = mount(LocalFirmwareBuild, { target, props: { dirty: true, saving: false, write } })
     await settle()
-    expect(target.textContent).toContain('Write files first')
     expect(target.textContent).toContain('Build failed')
   })
 
@@ -147,7 +182,7 @@ describe('LocalFirmwareBuild', () => {
     fetchMock.mockResolvedValue(
       reply(200, { ...IDLE, state: 'failure', log: ['error: west exited with 1'] })
     )
-    view = mount(LocalFirmwareBuild, { target, props: { dirty: false, saving: false } })
+    view = mount(LocalFirmwareBuild, { target, props: { dirty: false, saving: false, write } })
     await settle()
     expect(target.textContent).toContain('Build failed')
     expect(target.querySelector('pre')?.textContent).toBe('error: west exited with 1')

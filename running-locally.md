@@ -75,7 +75,7 @@ ZMK_CONFIG_DIR=/path/to/your/zmk-config docker compose -f compose.local.yml run 
 ZMK_CONFIG_DIR=/path/to/your/zmk-config docker compose -f compose.local.yml run --rm firmware sofle_left
 ```
 
-`up` also starts `firmware-runner`, the same build behind the **Build firmware** button next to **Write files**. It publishes no port; the API reaches it through `FIRMWARE_RUNNER_URL` (`POST /firmware/build`, `GET /firmware/status`, guarded like `/keymap`). The button builds every target from the files on disk, so it stays disabled while the draft has unwritten changes; the result shows the built files and the end of the log. Do not run `run --rm firmware` while a button build runs: both use the same workspace.
+`up` also starts `firmware-runner`, the same build behind the **Build firmware** button next to **Write files**. It publishes no port; the API reaches it through `FIRMWARE_RUNNER_URL` (`POST /firmware/build`, `GET /firmware/status`, guarded like `/keymap`). The button builds every target from the files on disk, with unwritten changes it reads **Write & build** and writes the files first; the result shows the built files and the end of the log. Do not run `run --rm firmware` while a button build runs: both use the same workspace.
 
 To flash a nice!nano, double-tap its reset button and copy the half's `.uf2` onto the drive that appears. `docker volume rm keymap-editor_zmk-west` frees the workspace.
 

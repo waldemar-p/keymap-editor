@@ -11,12 +11,14 @@
   const LOG_LINES = 60
 
   interface Props {
-    /** The draft has changes not yet written; the build reads the files on disk. */
+    /** The draft has changes not yet written; the build reads the files on disk, so they are written first. */
     dirty: boolean
     saving: boolean
+    /** Writes the files; resolves true when they were written and reloaded. */
+    write: () => Promise<boolean>
   }
 
-  let { dirty, saving }: Props = $props()
+  let { dirty, saving, write }: Props = $props()
 
   /** undefined while loading, null when the API has no build server. */
   let status = $state<LocalFirmwareStatus | null | undefined>(undefined)
@@ -39,6 +41,7 @@
   }
 
   async function build() {
+    if (dirty && !(await write())) return
     try {
       status = await startFirmwareBuild()
       error = ''
@@ -63,17 +66,14 @@
 {#if status !== null}
   <Button
     title={dirty
-      ? 'Write files first: the build uses the files on disk'
+      ? 'Write the files, then build the firmware from the zmk-config on disk'
       : 'Build the firmware from the zmk-config on disk into the firmware folder'}
-    disabled={!status || dirty || saving || running}
+    disabled={!status || saving || running}
     onclick={() => void build()}
   >
-    {running ? 'Building' : 'Build firmware'}
+    {running ? 'Building' : dirty ? 'Write & build' : 'Build firmware'}
     {#if running}<Spinner />{/if}
   </Button>
-  {#if dirty && !running}
-    <span class="hint">Write files first</span>
-  {/if}
   {#if error}
     <span class="hint failure" role="alert">{error}</span>
   {:else if status && status.state !== 'idle'}

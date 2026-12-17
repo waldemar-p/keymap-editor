@@ -113,7 +113,7 @@
   }
 
   async function handleWriteFiles() {
-    await publishKeymap(editor, {
+    return publishKeymap(editor, {
       write: async sentDraft => {
         const response = await fetch(`${config.apiBaseUrl}/keymap`, {
           method: 'POST',
@@ -288,7 +288,11 @@
                 {editor.saving ? 'Saving' : 'Write files'}
                 {#if editor.saving}<Spinner />{/if}
               </Button>
-              <LocalFirmwareBuild dirty={editor.isDirty} saving={editor.saving} />
+              <LocalFirmwareBuild
+                dirty={editor.isDirty}
+                saving={editor.saving}
+                write={handleWriteFiles}
+              />
             {/if}
             {#if editor.source === 'github'}
               <Button

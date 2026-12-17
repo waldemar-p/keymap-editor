@@ -269,6 +269,34 @@ describe('App chrome', () => {
     expect(target.querySelector('.layer-slot.unpublished')).toBeNull()
   })
 
+  it('shows Write & build while dirty and starts no build when the write fails', async () => {
+    const idle = { state: 'idle', startedAt: null, finishedAt: null, dir: '/fw', files: [], log: [] }
+    fetchMock.mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.endsWith('/firmware/status')) return jsonResponse(idle)
+      if (url.endsWith('/keymap') && init?.method === 'POST') {
+        return jsonResponse({ errors: ['disk full'] }, 500)
+      }
+      return jsonResponse({}, 404)
+    })
+    await renderApp()
+    await loadKeyboard(localSelection())
+    editor.updateKeymap(km('M'))
+    flushSync()
+    await vi.waitFor(() => {
+      expect(buttonMatching(target, /Write & build/)).toBeInstanceOf(HTMLButtonElement)
+    })
+
+    buttonMatching(target, /Write & build/)?.click()
+    await vi.waitFor(() => {
+      expect(target.querySelector('.save-notice[role="alert"]')?.textContent).toContain(
+        'disk full'
+      )
+    })
+    const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+    expect(posts.map(([url]) => String(url))).toEqual([expect.stringMatching(/\/keymap$/)])
+  })
+
   it('disables Write, Commit, and Discard while saving', async () => {
     await renderApp()
     await loadKeyboard(localSelection())
