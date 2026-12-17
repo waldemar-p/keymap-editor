@@ -116,6 +116,18 @@ describe('diffKeymaps', () => {
       ])
     })
 
+    it('reports swapped layer names as binding changes, not renames', () => {
+      const draft = three(['Base', 'Sym', 'Nav'], ['&kp A', '&kp B', '&kp C'])
+      const changes = diffKeymaps(baseline(), draft)
+      expect(changes).toHaveLength(2)
+      expect(changes).toEqual(
+        expect.arrayContaining([
+          { type: 'binding', layer: 2, index: 0, before: '&kp B', after: '&kp C' },
+          { type: 'binding', layer: 1, index: 0, before: '&kp C', after: '&kp B' }
+        ])
+      )
+    })
+
     it('pairs a renamed layer beside a deleted one by position', () => {
       const draft = three(['Base', 'Navi'], ['&kp A', '&kp B'])
       expect(diffKeymaps(baseline(), draft)).toEqual([
