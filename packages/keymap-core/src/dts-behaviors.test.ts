@@ -476,6 +476,23 @@ hm: hm {
     const built = buildKeymapCode(TINY, parseKeymap(raw), { originalSource: src })
     expect(built.code).toContain('tapping-term-ms = <TT>;')
     expect(built.code).toContain('flavor = "balanced";')
+    expect(built.warnings).not.toContain('hold_tap_timing_kept')
+
+    const edited = {
+      ...parseKeymap(raw),
+      holdTaps: [
+        {
+          code: '&hm',
+          nodeName: 'hm',
+          tappingTermMs: 150,
+          bindings: ['&kp', '&kp'],
+          params: ['code', 'code']
+        }
+      ]
+    }
+    const kept = buildKeymapCode(TINY, edited, { originalSource: src })
+    expect(kept.code).toContain('tapping-term-ms = <TT>;')
+    expect(kept.warnings).toContain('hold_tap_timing_kept')
   })
 
   it('does not delete an unparsed tapping-term when splicing a partial model', () => {

@@ -12,7 +12,12 @@ import {
   shouldEnsureRgbLayerRecipe,
   spliceRgbLayerRecipeIntoDts
 } from './behavior-recipes.js'
-import { holdTapPresetFor, normalizeHoldTaps, spliceHoldTapsIntoDts } from './dts-behaviors.js'
+import {
+  holdTapCodesInDts,
+  holdTapPresetFor,
+  normalizeHoldTaps,
+  spliceHoldTapsIntoDts
+} from './dts-behaviors.js'
 import {
   compileMacros,
   findKeymapLayerNodes,
@@ -515,8 +520,16 @@ export function buildKeymapCode(
       layers,
       layerNames: keymap.layer_names
     })
+    const original = parseOriginalModel(originalSource)
+    // Unparsed file timing is left alone (see applyHoldTaps), so edits to it are not saved.
+    if (original && !original.holdTaps && keymap.holdTaps) {
+      const inFile = holdTapCodesInDts(originalSource)
+      if (keymap.holdTaps.some(node => inFile.has(node.code))) {
+        warnings.push('hold_tap_timing_kept')
+      }
+    }
     return {
-      code: applyModelBlocks(spliced, keymap, parseOriginalModel(originalSource)),
+      code: applyModelBlocks(spliced, keymap, original),
       json: generateKeymapJSON(layout, encoded),
       mode: 'splice',
       warnings

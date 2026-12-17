@@ -19,6 +19,8 @@ export const INFO_JSON_LAYOUT_TOOL_LINK: KeymapWarningLink = {
 export const KEYMAP_SAVE_WARNING_MESSAGES: Record<string, string> = {
   macros_expanded:
     'Macros were expanded to raw keycodes (for example VU → C_VOL_UP). #define lines in the keymap may now be unused.',
+  hold_tap_timing_kept:
+    'The keymap’s own hold-tap timing could not be read, so timing changes to behaviors it already defines were not saved. Change those values in the .keymap file.',
   macros_expansion_limit:
     'A #define in the keymap expands too deeply or too long, so bindings that use it stay as written.',
   generated_default_template:

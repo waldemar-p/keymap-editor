@@ -786,6 +786,11 @@ function timingForOverrideOf(
   }
 }
 
+/** Codes of the hold-tap nodes and overrides `source` defines. */
+export function holdTapCodesInDts(source: string): Set<string> {
+  return new Set(collectHoldTapSpans(source, scanDts(source)).spans.map(span => span.code))
+}
+
 /**
  * Update hold-tap timing in place and insert nodes that are not in the file yet.
  * Other lines in a node stay. An absent field on the keymap skips this entirely.
