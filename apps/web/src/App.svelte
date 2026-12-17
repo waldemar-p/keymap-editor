@@ -177,6 +177,17 @@
             title="What the firmware sends — source, edit history, and publish"
           >ZMK</span>
 
+          <div class="chrome-group chrome-source">
+            <KeyboardPicker
+              openSource={openSourceRequest}
+              onOpenSourceConsumed={() => (openSourceRequest = null)}
+              onSelect={event => {
+                void editor.selectKeyboard(event)
+              }}
+              onLogout={() => editor.clearLoadedKeymap()}
+            />
+          </div>
+
           {#if editor.draftKeymap && (editor.isPublishDirty || editor.source !== 'demo')}
             <div class="chrome-group chrome-draft">
               <ChromeStatus
@@ -195,36 +206,8 @@
                 onclick={editor.isDirty ? () => editor.toggleChangesView() : undefined}
                 active={editor.changesViewOn}
               />
-              <Button
-                variant="danger"
-                class="discard-draft"
-                title={editor.isDirty
-                  ? 'Revert all unpublished edits to the last loaded keymap'
-                  : 'No unpublished edits to discard'}
-                disabled={!editor.isDirty || editor.saving}
-                onclick={() => {
-                  const ok = window.confirm(
-                    'Discard all unpublished edits and restore the last loaded keymap?\n\nThis cannot be undone with Undo.'
-                  )
-                  if (!ok) return
-                  void editor.discardDraft()
-                }}
-              >
-                Discard draft
-              </Button>
             </div>
           {/if}
-
-          <div class="chrome-group chrome-source">
-            <KeyboardPicker
-              openSource={openSourceRequest}
-              onOpenSourceConsumed={() => (openSourceRequest = null)}
-              onSelect={event => {
-                void editor.selectKeyboard(event)
-              }}
-              onLogout={() => editor.clearLoadedKeymap()}
-            />
-          </div>
 
           {#if editor.draftKeymap}
             <div class="chrome-group actions-history">
@@ -253,6 +236,28 @@
                   <path d="m15 14 5-5-5-5" />
                   <path d="M20 9H9a5 5 0 0 0 0 10h3" />
                 </svg>
+              </Button>
+            </div>
+          {/if}
+
+          {#if editor.draftKeymap && (editor.isPublishDirty || editor.source !== 'demo')}
+            <div class="chrome-group chrome-discard">
+              <Button
+                variant="danger"
+                class="discard-draft"
+                title={editor.isDirty
+                  ? 'Revert all unpublished edits to the last loaded keymap'
+                  : 'No unpublished edits to discard'}
+                disabled={!editor.isDirty || editor.saving}
+                onclick={() => {
+                  const ok = window.confirm(
+                    'Discard all unpublished edits and restore the last loaded keymap?\n\nThis cannot be undone with Undo.'
+                  )
+                  if (!ok) return
+                  void editor.discardDraft()
+                }}
+              >
+                Discard draft
               </Button>
             </div>
           {/if}

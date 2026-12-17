@@ -172,15 +172,8 @@ describe('App chrome', () => {
     expect(target.querySelector('.chrome-host')).toBeNull()
     await loadKeyboard(localSelection())
     expect(target.querySelector('.chrome-host')).not.toBeNull()
-    const source = target.querySelector('.chrome-source')
-    const statusEl = target.querySelector('.publish-status')
-    expect(source).not.toBeNull()
-    expect(statusEl).not.toBeNull()
-    // Status sits before source so ZMK / Host status dots share a column.
-    expect(
-      (statusEl as HTMLElement).compareDocumentPosition(source as HTMLElement) &
-        Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy()
+    expect(target.querySelector('.chrome-source')).not.toBeNull()
+    expect(target.querySelector('.publish-status')).not.toBeNull()
     expect(target.querySelector('.chrome-tools')).not.toBeNull()
     expect(target.querySelector('#actions .host-legend-wrap')).toBeNull()
     expect(target.querySelector('.board-stack .host-legend-wrap')).toBeNull()
@@ -199,7 +192,7 @@ describe('App chrome', () => {
 
     expect(status()?.textContent?.trim()).toBe('Changed')
     expect(status()?.classList.contains('dirty')).toBe(true)
-    expect(target.querySelector('.chrome-draft .discard-draft')).toBeInstanceOf(HTMLButtonElement)
+    expect(target.querySelector('.chrome-discard .discard-draft')).toBeInstanceOf(HTMLButtonElement)
     expect(discard()?.disabled).toBe(false)
     expect(target.querySelector('.actions-publish .discard-draft')).toBeNull()
     expect(target.querySelector('.layer-slot.unpublished')?.getAttribute('title')).toBe('Was &kp A')
@@ -267,6 +260,45 @@ describe('App chrome', () => {
     expect(target.querySelector('.discard-draft')).toBeInstanceOf(HTMLButtonElement)
     expect((target.querySelector('.discard-draft') as HTMLButtonElement).disabled).toBe(true)
     expect(target.querySelector('.layer-slot.unpublished')).toBeNull()
+  })
+
+  it('orders the ZMK lane: Source, status, Undo, Redo, Discard, Write, Build', async () => {
+    fetchMock.mockImplementation((input: RequestInfo | URL) => {
+      if (String(input).endsWith('/firmware/status')) {
+        return jsonResponse({
+          state: 'idle',
+          startedAt: null,
+          finishedAt: null,
+          dir: '/fw',
+          files: [],
+          log: []
+        })
+      }
+      return jsonResponse({}, 404)
+    })
+    await renderApp()
+    await loadKeyboard(localSelection())
+    editor.updateKeymap(km('M'))
+    flushSync()
+    await vi.waitFor(() => {
+      expect(buttonMatching(target, /Write & build/)).toBeInstanceOf(HTMLButtonElement)
+    })
+
+    const chain = [
+      target.querySelector('.chrome-source'),
+      target.querySelector('.publish-status'),
+      target.querySelector('[aria-label="Undo"]'),
+      target.querySelector('[aria-label="Redo"]'),
+      target.querySelector('.discard-draft'),
+      buttonMatching(target, /Write files/),
+      buttonMatching(target, /Write & build/)
+    ]
+    for (const el of chain) expect(el).toBeInstanceOf(HTMLElement)
+    for (let i = 0; i < chain.length - 1; i++) {
+      expect(
+        chain[i]!.compareDocumentPosition(chain[i + 1]!) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy()
+    }
   })
 
   it('shows Write & build while dirty and starts no build when the write fails', async () => {
